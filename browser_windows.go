@@ -53,7 +53,6 @@ const browserBridgeJS = `<script>
   window.dnInstallCert = () => dnCall('installCert');
   window.dnSignOut = () => dnCall('signOut');
   window.dnOpenLogs = () => dnCall('openLogs');
-  window.dnAssets = () => dnCall('assets');
   window.dnOpenURL = (url) => dnCall('openURL', [url]);
   window.dnRemoveGwogMod = () => dnCall('removeGwogMod');
   window.dnKeepGwogMod = () => dnCall('keepGwogMod');
@@ -183,8 +182,6 @@ func runBrowserLauncher(exeDir string, cfg Config) error {
 			out = res
 		case "openLogs":
 			out = api.OpenLogs()
-		case "assets":
-			out = api.Assets()
 		case "openURL":
 			out = api.OpenURL(str(0))
 		case "cleanCerts":

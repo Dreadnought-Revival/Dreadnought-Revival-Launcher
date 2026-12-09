@@ -141,9 +141,12 @@ one. Rebuild after the server regenerates its CA.
 
 The exe's icon, version information and manifest (runs without admin rights)
 come from `rsrc_windows_amd64.syso`, which `go build` links in automatically.
-It is generated from `winres/` (`winres.json` and `icon.png`); after changing
-either, regenerate it:
+The `.syso` is generated, never committed: the release workflow regenerates it
+from `winres/` (`winres.json` and `icon.png`) before every build, and a local
+build regenerates it with:
 `go run github.com/tc-hib/go-winres@v0.3.3 make --in winres/winres.json --arch amd64`.
+`winres/icon.png` is original artwork made for this project (replace it with
+your own icon any time — the next release picks it up).
 
 Tests: `go test ./...` (most tests are Windows-only; run them with
 `GOOS=windows go test -c` or on Windows).
@@ -242,16 +245,15 @@ runs at a time: starting the exe again shows the window of the one already
 running. All of this is the desktop window only; the browser version (Linux,
 `--console`) still exits once the game has started.
 
-The window is laid out like the original Dreadnought launcher: borderless
-1105x620, the logo and a menu (Server, Settings, Game logs, Sign out) top left, PLAY
+The window is a borderless 1105x620 layout of the launcher's own design: the
+wordmark and a menu (Server, Settings, Game logs, Sign out) top left, PLAY
 GAME top right, the news carousel beside a news panel, and sign-in / create
-account as two boxes side by side. Its background, logo and fonts are the
-original ones, read at start from `DreadnoughtLauncher.exe` in the player's own
-game folder (`origassets_windows.go`; the file is a Solid State Networks skin
-archive the code decrypts with a password it finds in that same exe). Nothing
-of the original launcher is copied into this repository or into
-`Dreadnought-Revival.exe`; without that file the window keeps the same layout in plain
-colours.
+account as two boxes side by side. Its styling is the launcher's own CSS with
+system font fallbacks. IP policy: nothing of the original game or its
+launcher is read at run time, embedded, or distributed — no game files,
+images, logos or fonts ship in this repository or inside
+`Dreadnought-Revival.exe`; the player only needs their own legally obtained
+copy of the game.
 
 Display scaling: the exe is per-monitor DPI aware, so the window is 1105x620
 times the display's scale (e.g. 2486x1395 pixels at 225%), shrunk to fit above
@@ -307,4 +309,8 @@ itself is never patched.
 
 ## License
 
-Apache License 2.0, see [LICENSE](LICENSE).
+Apache License 2.0, see [LICENSE](LICENSE). The license covers this
+repository's own code and artwork only: “Dreadnought” and all game names,
+art, logos and assets are trademarks/copyrights of their respective owners
+and are not distributed here; the launcher only runs the player's own copy
+of the game.

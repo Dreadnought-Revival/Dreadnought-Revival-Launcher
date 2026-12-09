@@ -54,7 +54,7 @@ func runDesktopLauncher(exeDir string, cfg Config) bool {
 		AutoFocus: true,
 		DataPath:  dataDir,
 		WindowOptions: webview2.WindowOptions{
-			Title: "Dreadnought — Private Server",
+			Title: "Dreadnought Revival — Private Server",
 			// Group icon #1 from winres/winres.json (rsrc_windows_amd64.syso);
 			// 0 would give the window the generic application icon.
 			IconId: 1,
@@ -126,7 +126,6 @@ func runDesktopLauncher(exeDir string, cfg Config) bool {
 	_ = w.Bind("dnInstallCert", api.InstallCert)
 	_ = w.Bind("dnSignOut", api.SignOut)
 	_ = w.Bind("dnOpenLogs", api.OpenLogs)
-	_ = w.Bind("dnAssets", api.Assets)
 	_ = w.Bind("dnOpenURL", api.OpenURL)
 	// gwog's patch (gwogmod_windows.go): a few file deletions.
 	_ = w.Bind("dnRemoveGwogMod", api.RemoveGwogMod)
