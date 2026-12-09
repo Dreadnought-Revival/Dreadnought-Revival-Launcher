@@ -306,28 +306,6 @@ func (a *launcherAPI) config() Config {
 	return a.cfg
 }
 
-// Assets is the original launcher's look for the page (origassets_windows.go),
-// read from DreadnoughtLauncher.exe in the game's folder or the launcher's.
-// No assets is not an error the page shows: it keeps its own styling.
-func (a *launcherAPI) Assets() map[string]any {
-	var dirs []string
-	if p := findGameBinary(a.exeDir, a.config()); p != "" {
-		dirs = append(dirs, gameInstallRoot(p))
-	}
-	dirs = append(dirs, a.exeDir)
-	assets, path, err := originalAssets(dirs...)
-	switch {
-	case err != nil:
-		fmt.Printf("[!] Original launcher look not available: %v\n", err)
-		return map[string]any{"error": err.Error()}
-	case assets == nil:
-		fmt.Println("[*] No " + originalLauncherExe + " found; the launcher uses its own look.")
-		return map[string]any{}
-	}
-	fmt.Printf("[*] Original launcher look from %s\n", path)
-	return map[string]any{"assets": assets, "source": path}
-}
-
 // OpenURL opens a news tile's link in the default browser.
 func (a *launcherAPI) OpenURL(url string) bool {
 	if !strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "http://") {

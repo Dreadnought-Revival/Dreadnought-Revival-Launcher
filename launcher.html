@@ -1,18 +1,14 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Dreadnought</title>
+<title>Dreadnought Revival</title>
 <!--
-  The launcher page, laid out like the original Dreadnought launcher (the
-  DIRECT 5 skin inside DreadnoughtLauncher.exe: main.html / main.css). Its
-  geometry is copied from that stylesheet: a 1105x620 borderless window, the
-  logo top left with the menu under it at y=105, the 151px box and the
-  minimize/close glyphs top right, PLAY GAME 348px wide at (742,70), the news
-  carousel 710x403 at (15,143) beside a 350x403 panel, the copyright line and
-  the right-hand footer at the bottom, and the account dialogs as two 432px
-  boxes side by side (#linkcreate). The background, logo and fonts are the
-  original files, read from the player's own DreadnoughtLauncher.exe
-  (origassets_windows.go, dnAssets); without that file the page keeps the
-  same layout in its own colours.
+  The launcher page: a 1105x620 borderless window with a compact HUD layout —
+  the wordmark top left with the menu under it, the status box and the
+  minimize/close buttons top right, PLAY GAME at the right, the news carousel
+  beside a side panel, and the account dialogs as two boxes side by side.
+  All styling is the launcher's own (original CSS, system font fallbacks);
+  no files of the original game or its launcher are read, embedded or
+  distributed (IP policy: nothing of the original game ships with this exe).
 -->
 <style>
   :root { color-scheme: dark; --orange:#f23404; --orange-dark:#B22B0A; --dim:#636363; --teal:#235757; --ok:#6bdbdf; }
@@ -27,21 +23,17 @@
   #frame { position:relative; width:1105px; height:620px; overflow:hidden; background-color:#040507;
     background-image: radial-gradient(ellipse at 72% 28%, #1b2a33 0%, #0b1116 45%, #040507 100%);
     background-repeat:no-repeat; background-size:100% auto; }
-  .skin #frame { background-image: var(--bg); }
   body:not(.browser) #frame { transform-origin:0 0; }
   body.browser #frame { box-shadow: 0 0 0 1px #1c1c1d, 0 20px 60px rgba(0,0,0,.6); }
 
-  /* icons: the original's icon font when present, plain characters without it */
+  /* icons: plain characters */
   .ic { font-style:normal; display:inline-block; }
   .ic::before { content: attr(data-f); }
-  .skin .ic::before { content: attr(data-g); font-family:"dn-fonts"; }
 
   /* header */
   .brand { position:absolute; left:0; top:0; width:485px; height:88px; }
-  .skin .brand { background: var(--logo) no-repeat top left; background-size:auto 105px; }
   .brand span { position:absolute; left:16px; top:6px; font:400 64px/1 "Teko","Bahnschrift SemiCondensed","Bahnschrift",sans-serif;
     letter-spacing:.06em; text-transform:uppercase; color:#fff; }
-  .skin .brand span { display:none; }
   #nav { position:absolute; top:105px; left:14px; margin:0; padding:0; list-style:none; display:flex; }
   #nav li { margin-right:30px; }
   #nav a { display:block; padding:5px; font:300 22px/1.2 "Teko","Bahnschrift SemiCondensed","Bahnschrift",sans-serif;
@@ -206,8 +198,8 @@
   </ul>
   <div id="status" title="">Connecting…</div>
   <div id="update" hidden></div>
-  <button class="winbtn" id="minimize" title="Minimize" onclick="dnWindow('minimize')"><i class="ic" data-g="&#xe63e;" data-f="&#x2014;"></i></button>
-  <button class="winbtn" id="close" title="Close" onclick="dnWindow('close')"><i class="ic" data-g="&#xe640;" data-f="&#x2715;"></i></button>
+  <button class="winbtn" id="minimize" title="Minimize" onclick="dnWindow('minimize')"><i class="ic" data-f="&#x2014;"></i></button>
+  <button class="winbtn" id="close" title="Close" onclick="dnWindow('close')"><i class="ic" data-f="&#x2715;"></i></button>
 
   <!-- signed in: news and PLAY GAME -->
   <section class="view" id="home">
@@ -215,9 +207,9 @@
     <div id="carousel">
       <div id="tiles"></div>
       <div id="dots"></div>
-      <i class="ic loading" id="loading" data-g="&#xe63d;" data-f="&#x2699;"></i>
+      <i class="ic loading" id="loading" data-f="&#x2699;"></i>
       <div class="state-box" id="offline" hidden>
-        <i class="ic" data-g="&#xe642;" data-f="!"></i>
+        <i class="ic" data-f="!"></i>
         <h2>Cannot reach the server</h2>
         <p id="offline-why"></p>
         <button class="btn" onclick="reloadNews()">Try again</button>
@@ -393,23 +385,6 @@
   if (desktop) { addEventListener('resize', fit); fit(); watchScale(); }
   let state = {};
   let server = { name: '', ip: '' };
-
-  // ---- the original skin --------------------------------------------------
-  async function loadSkin() {
-    if (typeof window.dnAssets !== 'function') return;
-    let r;
-    try { r = await dnAssets(); } catch (e) { return; }
-    if (!r || !r.assets) return;
-    const a = r.assets;
-    const style = document.createElement('style');
-    style.textContent =
-      '@font-face{font-family:"Teko";font-weight:300;src:url(' + a.teko + ') format("woff2")}' +
-      '@font-face{font-family:"PlanerRegular";src:url(' + a.planer + ') format("woff2")}' +
-      '@font-face{font-family:"dn-fonts";src:url(' + a.icons + ') format("woff")}' +
-      ':root{--bg:url(' + a.background + ');--logo:url(' + a.logo + ')}';
-    document.head.append(style);
-    document.body.classList.add('skin');
-  }
 
   // ---- the borderless window: drag by the background ----------------------
   document.addEventListener('mousedown', e => {
@@ -728,7 +703,7 @@
   }
   async function gameChanged(r, okText) {
     if (r.ok) {
-      showGame(r.game); say('playmsg', ''); say('gamemsg', okText, 'good'); loadSkin();
+      showGame(r.game); say('playmsg', ''); say('gamemsg', okText, 'good');
       if (r.game && r.game.gwogMod && r.game.gwogMod.length && !r.game.gwogKept) showGwog(r.game.gwogMod, () => afterCert());
     }
     else if (r.error) say('gamemsg', r.error);
@@ -906,7 +881,6 @@
 
   // ---- start --------------------------------------------------------------
   (async () => {
-    loadSkin();
     const s = state = await dnInit();
     setServer(s.server, s.serverIP);
     if (s.version) $('version').textContent = '  \u00b7  LAUNCHER ' + (s.version === 'dev' ? 'dev build' : 'v' + s.version);
