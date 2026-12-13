@@ -81,6 +81,7 @@ func (a *launcherAPI) Init() map[string]any {
 		"serverIP": a.serverIP(), "game": gameInfo(a.exeDir, a.cfg),
 		"logWindow": settings.LogWindow, "verboseLog": settings.VerboseLog, "logUpload": !settings.NoLogUpload,
 		"closeOnPlay": settings.CloseOnPlay, "trayMinimize": settings.TrayMinimize, "version": launcherVersion,
+		"language": settings.GameLanguage, "languages": gameLanguages,
 		"servers": a.serverInfo()}
 	machineMu.RLock()
 	ca, caSource := pendingCA, pendingCASource
@@ -162,6 +163,18 @@ func (a *launcherAPI) SetOption(name string, on bool) bool {
 		return known
 	})
 	return known && err == nil
+}
+
+// SetLanguage saves the game's language ("" = automatic), per Windows user.
+// It takes effect at the next Play.
+func (a *launcherAPI) SetLanguage(code string) bool {
+	if !validGameLanguage(code) {
+		return false
+	}
+	if err := setGameCulture(code); err != nil {
+		return false
+	}
+	return updateSettings(func(s *launcherSettings) bool { s.GameLanguage = code; return true }) == nil
 }
 
 func (a *launcherAPI) InstallCert() map[string]any {

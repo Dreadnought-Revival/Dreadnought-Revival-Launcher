@@ -559,6 +559,17 @@ func startGame(exeDir string, cfg Config, jwtToken, username string) (*os.Proces
 	// The game's log, whole and in order (gameLogArgs in logupload_windows.go).
 	args = append(args, gameLogArgs()...)
 
+	// The language picked in the launcher's settings (gamelanguage.go): the
+	// game's registry value again (it wins over the option; something else
+	// may have changed it), and the start option.
+	if lang := gameLanguageArgs(settings.GameLanguage); len(lang) > 0 {
+		if err := setGameCulture(settings.GameLanguage); err != nil {
+			fmt.Printf("[!] Could not set the game language in the registry: %v\n", err)
+		}
+		args = append(args, lang...)
+		fmt.Printf("[*] Game language: %s\n", settings.GameLanguage)
+	}
+
 	if cfg.LogWindow || settings.LogWindow {
 		// -LOG only opens the console window; the log FILE (Saved\Logs\
 		// DreadGame.log) is written either way.

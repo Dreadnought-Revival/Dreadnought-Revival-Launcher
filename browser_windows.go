@@ -50,6 +50,7 @@ const browserBridgeJS = `<script>
   window.dnSetGameDir = (dir) => dnCall('setGameDir', [dir]);
   window.dnAutoGame = () => dnCall('autoGame');
   window.dnSetOption = (name, on) => dnCall('setOption', [name, on]);
+  window.dnSetLanguage = (code) => dnCall('setLanguage', [code]);
   window.dnInstallCert = () => dnCall('installCert');
   window.dnSignOut = () => dnCall('signOut');
   window.dnOpenLogs = () => dnCall('openLogs');
@@ -154,6 +155,8 @@ func runBrowserLauncher(exeDir string, cfg Config) error {
 			out = api.AutoGame()
 		case "setOption":
 			out = api.SetOption(str(0), boolean(1))
+		case "setLanguage":
+			out = api.SetLanguage(str(0))
 		case "installCert":
 			out = api.InstallCert()
 		case "signOut":

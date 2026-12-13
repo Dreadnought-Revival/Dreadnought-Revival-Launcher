@@ -157,6 +157,8 @@
   .option span { font:300 18px/24px "Teko","Bahnschrift SemiCondensed","Bahnschrift",sans-serif; text-transform:uppercase; }
   .option small { display:block; font:12px/1.4 "PlanerRegular","Segoe UI",sans-serif; text-transform:none; color:#8a8a8a; }
   #gamedir-row input { width:100%; }
+  #opt-language { display:block; width:100%; height:28px; margin:2px 0 6px; padding:2px 6px;
+    font:15px Helvetica, Arial, sans-serif; color:#000; background:#fff; border:1px solid #a9a9a9; }
   .account .remember { margin-top:4px; width:344px; }
 
   /* server picker */
@@ -347,6 +349,8 @@
         <span>Close the launcher when the game starts<small>Off: it hides and comes back when the game closes.</small></span></label>
       <label class="option desktop-only"><input type="checkbox" id="opt-trayMinimize" onchange="setOpt('trayMinimize', this)">
         <span>Minimize to the system tray</span></label>
+      <label class="key" style="margin-top:8px" for="opt-language">Game language<small>from the next Play</small></label>
+      <select id="opt-language" onchange="setLanguage(this)"></select>
       <label class="key" style="margin-top:8px">Server</label>
       <div id="serverrow"><div class="path" id="serverline"></div>
         <button class="linkbtn" onclick="closeSettings(); openServers()">Change…</button></div>
@@ -720,6 +724,22 @@
     if (r.ok) say('playmsg', 'Opened the game log folder.', 'good');
     else say('playmsg', r.error, 'bad');
   }
+  // The game's language: passed to the game as -culture= on Play; "" = the
+  // game's own choice (gamelanguage.go).
+  function showLanguages(s) {
+    const sel = $('opt-language');
+    sel.replaceChildren();
+    const add = (value, text) => { const o = document.createElement('option'); o.value = value; o.textContent = text; sel.append(o); };
+    add('', 'Automatic (the game\'s own choice)');
+    (s.languages || []).forEach((l) => add(l.code, l.name));
+    sel.value = s.language || '';
+    sel.dataset.saved = sel.value;
+  }
+  async function setLanguage(sel) {
+    if (await dnSetLanguage(sel.value)) { sel.dataset.saved = sel.value; say('gamemsg', ''); }
+    else { sel.value = sel.dataset.saved || ''; say('gamemsg', 'Could not save the language.'); }
+  }
+
   async function setOpt(name, box) {
     if (!(await dnSetOption(name, box.checked))) { box.checked = !box.checked; say('gamemsg', 'Could not save the option.'); }
   }
@@ -893,6 +913,7 @@
     $('opt-logUpload').checked = !!s.logUpload;
     $('opt-closeOnPlay').checked = !!s.closeOnPlay;
     $('opt-trayMinimize').checked = !!s.trayMinimize;
+    showLanguages(s);
     if (s.signedIn) $('name').textContent = s.username;
     else if (s.identifier) $('login-id').value = s.identifier;
     renderServers();

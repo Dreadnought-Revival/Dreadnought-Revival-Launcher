@@ -56,6 +56,9 @@ type launcherSettings struct {
 	// GwogKeep: the player keeps gwog's patch; it is turned off while this
 	// launcher's games start (gwogmod_windows.go).
 	GwogKeep bool `json:"gwog_keep,omitempty"`
+	// GameLanguage is the game's language, passed as -culture= on Play
+	// (gamelanguage.go); "" = automatic (the game's own choice).
+	GameLanguage string `json:"game_language,omitempty"`
 }
 
 func settingsPath() string {

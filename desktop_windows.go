@@ -123,6 +123,7 @@ func runDesktopLauncher(exeDir string, cfg Config) bool {
 	_ = w.Bind("dnSetGameDir", api.SetGameDir)
 	_ = w.Bind("dnAutoGame", api.AutoGame)
 	_ = w.Bind("dnSetOption", api.SetOption)
+	_ = w.Bind("dnSetLanguage", api.SetLanguage)
 	_ = w.Bind("dnInstallCert", api.InstallCert)
 	_ = w.Bind("dnSignOut", api.SignOut)
 	_ = w.Bind("dnOpenLogs", api.OpenLogs)
