@@ -314,3 +314,6 @@ repository's own code and artwork only: “Dreadnought” and all game names,
 art, logos and assets are trademarks/copyrights of their respective owners
 and are not distributed here; the launcher only runs the player's own copy
 of the game.
+
+Dreadnought imagery © Rocketry Games, Inc. Used with permission. All rights
+reserved.
