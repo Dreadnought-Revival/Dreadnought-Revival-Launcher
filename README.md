@@ -253,7 +253,7 @@ system font fallbacks. IP policy: nothing of the original game or its
 launcher is read at run time, embedded, or distributed — no game files,
 images, logos or fonts ship in this repository or inside
 `Dreadnought-Revival.exe`; the player only needs their own legally obtained
-copy of the game.
+copy of the game. Dreadnought imagery © Rocketry Games, Inc. Used with permission. All rights reserved.
 
 Display scaling: the exe is per-monitor DPI aware, so the window is 1105x620
 times the display's scale (e.g. 2486x1395 pixels at 225%), shrunk to fit above
