@@ -5,3 +5,8 @@ This product includes software licensed under the Apache License 2.0
 (see LICENSE), which covers this repository's own code only.
 
 Dreadnought imagery © Rocketry Games, Inc. Used with permission. All rights reserved.
+
+The launcher embeds the Teko font, cut to Latin and Latin Extended
+(fonts/teko.woff2): Copyright 2023 The Teko Project Authors
+(https://www.github.com/googlefonts/teko), licensed under the SIL Open Font
+License, Version 1.1 (fonts/Teko-OFL.txt).

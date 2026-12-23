@@ -31,8 +31,18 @@ footer, and Windows' Properties > Details). Each release carries:
   from the server list (below), so nothing about a server is built in;
 - `Dreadnought-Revival-linux.tar.gz`: that exe with the Linux script, icon and
   README.txt;
+- `Dreadnought-Revival-offline.zip`: the offline mode package (below), which
+  the launcher downloads itself when a player asks;
 - `SHA256SUMS.txt`, and in the notes each listed server's certificate
   fingerprint.
+
+**Offline package.** `OFFLINE_REF` holds the full id of a commit of the server
+repository. The workflow checks that commit out (it is public: no secret),
+builds the package with its `scripts/build-offline-package.sh` and attaches it
+to the release. The job fails, and nothing is published, when `OFFLINE_REF` is
+not a commit id or a part of the package does not build. To give players a
+newer offline server, push that commit to the server repository first, then
+change `OFFLINE_REF` here.
 
 (Builds before 2026-11-05 were called `playtest-N` and shipped `dn-launcher.exe`.)
 
@@ -272,6 +282,34 @@ signs in with them and starts the game with no window (the server repository's
 `DN_PLAYER_ID`, a Steam ticket built from the PC and Windows user names) was
 removed on 2026-11-17, with the server's Steam-ticket sign-in.
 
+## Offline mode
+
+*Play offline* starts a small server with bots on the player's own PC, for
+when the server cannot be reached. It is on the sign-in screen and every other
+screen; the first time it offers the download (about 17 MB). The download comes
+from this repository's release of the running launcher's version, so it works
+while the game server is down, and is checked against that release's
+`SHA256SUMS.txt`. It is unpacked into `offline` beside the launcher, or into
+`%LOCALAPPDATA%\DreadnoughtPrivateServer\offline-package` when that folder
+cannot be written. After a launcher update the box offers the matching package;
+the old one keeps working without internet.
+
+- Offline progress is not saved to the account. With *Keep a copy of my save
+  for offline play* (asked once after a sign-in, changeable in Settings) the
+  hangar is copied from the server to the PC, one way. Nothing is ever uploaded
+  back, and the server has no endpoint that takes a save.
+- Everything listens on 127.0.0.1. Each PC makes its own keys and certificate;
+  the certificate authority's key is never written to disk.
+- *Send offline logs* sends the last offline game's logs and crash reports,
+  with the player's sign-in, without keys, packets, tokens or computer and user
+  names. Nothing from an offline game is sent without that button.
+- *Remove offline mode* deletes the download, the offline certificate and the
+  logs, and the offline profile only when ticked. The game is not touched.
+
+A local build (version `dev`) has no release to download from: put
+`Dreadnought-Revival-offline.zip` and a `SHA256SUMS.txt` naming it in a folder
+`offline-release` beside the exe to try the download.
+
 ## Linux
 
 The game runs through Proton or Wine, and the certificate, the sign-in token
@@ -304,6 +342,8 @@ itself is never patched.
 
 ## Credits
 
+- **Teko** by The Teko Project Authors — the heading font, embedded in the exe
+  (SIL Open Font License 1.1, `fonts/Teko-OFL.txt`).
 - **Legojedi** — the launcher icon.
 - **starveil-bunny** — the server picker (PR #81 in the old repository).
 

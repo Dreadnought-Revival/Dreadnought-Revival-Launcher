@@ -6,6 +6,11 @@ name: Release
 # One exe for everybody: the servers come from serverlist.yaml (built in, and
 # downloaded again by the launcher at every start), each with its CA, so
 # nothing about a server is built in and no secret is needed.
+#
+# Beside it, one asset with the offline mode package, built from the public
+# server repository at the commit in OFFLINE_REF (the launcher downloads it when
+# a player asks). Without that package there is no release: every step here
+# fails the job, and publishing is the last one.
 
 on:
   push:
@@ -65,6 +70,39 @@ jobs:
           echo "VERSION=${base}.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
           echo "BUILD_DATE=$(date -u +%Y-%m-%d)" >> "$GITHUB_ENV"
 
+      - name: Offline package source
+        id: offline
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \r\n' < OFFLINE_REF)
+          if ! [[ "$ref" =~ ^[0-9a-f]{40}$ ]] || [[ "$ref" =~ ^0+$ ]]; then
+            echo "::error::OFFLINE_REF must hold the full id of a commit of the server repository, got '$ref'"
+            exit 1
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "OFFLINE_REF=$ref" >> "$GITHUB_ENV"
+
+      # Public: the job's own token reads it, no secret.
+      - uses: actions/checkout@v4
+        with:
+          repository: Dreadnought-Revival/Dreadnought-Revival-server
+          ref: ${{ steps.offline.outputs.ref }}
+          path: offline-server-src
+          persist-credentials: false
+
+      - name: Offline package
+        # Windows programs, cross-built here: mmogbrain with mingw (SQLite is
+        # C), the battle server mod with clang.
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 clang zip
+          bash offline-server-src/scripts/build-offline-package.sh "$PWD/offline-pkg"
+          [ "$(cat offline-pkg/VERSION)" = "$OFFLINE_REF" ] || { echo "::error::the package is $(cat offline-pkg/VERSION), not $OFFLINE_REF"; exit 1; }
+          mkdir -p dist
+          (cd offline-pkg && zip -q -r -X ../dist/Dreadnought-Revival-offline.zip .)
+          rm -rf offline-pkg offline-server-src
+
       - name: Build
         env:
           GOOS: windows
@@ -76,17 +114,18 @@ jobs:
           # The exe's version resource (Properties > Details) carries the version too.
           GOOS= GOARCH= go run github.com/tc-hib/go-winres@v0.3.3 make --in winres/winres.json --arch amd64 \
             --file-version "${VERSION}.0" --product-version "${VERSION}"
-          go build -trimpath -ldflags "-s -w -H windowsgui -X main.launcherVersion=${VERSION}" \
+          go build -trimpath -ldflags "-s -w -H windowsgui -X main.launcherVersion=${VERSION} -X main.offlinePackageRef=${OFFLINE_REF}" \
             -o dist/Dreadnought-Revival.exe .
           # Linux bundle: the same exe run inside the game's Wine/Proton prefix.
           b=Dreadnought-Revival-linux
           mkdir -p "dist/$b"
           cp dist/Dreadnought-Revival.exe linux/dn-launcher-linux.sh linux/README.txt "dist/$b/"
           cp winres/icon.png "dist/$b/icon.png"
+          cp fonts/Teko-OFL.txt NOTICE LICENSE "dist/$b/"
           chmod +x "dist/$b/dn-launcher-linux.sh"
           tar -C dist -czf "dist/$b.tar.gz" "$b"
           rm -r "dist/$b"
-          (cd dist && sha256sum -- Dreadnought-Revival.exe "$b.tar.gz" > SHA256SUMS.txt)
+          (cd dist && sha256sum -- Dreadnought-Revival.exe "$b.tar.gz" Dreadnought-Revival-offline.zip > SHA256SUMS.txt)
 
       - name: Listed servers
         # The fingerprints the certificate screen will show, for the notes.
@@ -116,6 +155,9 @@ jobs:
             echo
             echo "**Linux (Steam/Proton or Wine):** download \`Dreadnought-Revival-linux.tar.gz\`, unpack it and run \`./dn-launcher-linux.sh\` (see README.txt inside)."
             echo
+            echo "**Offline mode** (play with bots while the server is down): no need to download anything here, the launcher does it under \"Play offline\"."
+            echo "\`Dreadnought-Revival-offline.zip\` is that package, built from server commit \`${OFFLINE_REF:0:12}\`."
+            echo
             echo "### Servers in this build's list"
             echo "(The launcher downloads \`serverlist.yaml\` again at every start, so later list changes reach this build too.)"
             echo
@@ -141,6 +183,10 @@ jobs:
         run: |
           set -euo pipefail
           tag="v${VERSION}"
+          for f in Dreadnought-Revival.exe Dreadnought-Revival-linux.tar.gz Dreadnought-Revival-offline.zip SHA256SUMS.txt; do
+            [ -s "dist/$f" ] || { echo "::error::$f is missing"; exit 1; }
+          done
+          # gh uploads every asset to a draft first and publishes only then.
           gh release create "${tag}" dist/* \
             --target "${GITHUB_SHA}" \
             --title "Dreadnought Revival v${VERSION} (${BUILD_DATE})" \

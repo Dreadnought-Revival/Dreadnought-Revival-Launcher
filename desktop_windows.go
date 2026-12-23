@@ -220,6 +220,49 @@ func runDesktopLauncher(exeDir string, cfg Config) bool {
 		}()
 	})
 
+	// Offline mode (offline_windows.go).
+	_ = w.Bind("dnOfflineInfo", api.OfflineInfo)
+	_ = w.Bind("dnOfflineCheck", func() {
+		go func() { reply("dnOfflineCheckResult", api.OfflineCheck()) }()
+	})
+	_ = w.Bind("dnOfflineDownload", api.OfflineDownload)
+	_ = w.Bind("dnOfflineProgress", api.OfflineProgress)
+	_ = w.Bind("dnOfflineCancel", api.OfflineCancel)
+	_ = w.Bind("dnOfflineRemove", func(deleteProfile bool) {
+		go func() { reply("dnOfflineRemoveResult", api.OfflineRemove(deleteProfile)) }()
+	})
+	_ = w.Bind("dnSaveQuestion", func() {
+		go func() { reply("dnSaveQuestionResult", api.SaveQuestion()) }()
+	})
+	_ = w.Bind("dnAnswerSaveQuestion", api.AnswerSaveQuestion)
+	_ = w.Bind("dnSendOfflineLogs", func() {
+		go func() { reply("dnSendOfflineLogsResult", api.SendOfflineLogs()) }()
+	})
+	_ = w.Bind("dnNewOfflineProfile", func() {
+		go func() { reply("dnNewOfflineProfileResult", api.NewOfflineProfile()) }()
+	})
+	_ = w.Bind("dnPlayOffline", func(name string) {
+		go func() {
+			r := api.PlayOffline(name)
+			// The launcher holds the offline server's life, so it never
+			// closes on an offline game, whatever "close on play" says.
+			hide := r["ok"] == true && icon != nil
+			r["waiting"] = hide
+			reply("dnOfflineResult", r)
+			if r["ok"] != true {
+				return
+			}
+			if !hide {
+				reply("dnGameExited", api.WaitGame())
+				return
+			}
+			time.Sleep(2500 * time.Millisecond)
+			icon.post(wmTrayHide)
+			gameResult.Store(api.WaitGame())
+			icon.post(wmTrayGameExit)
+		}()
+	})
+
 	w.SetHtml(desktopPageHTML)
 	w.Run()
 	return true
@@ -424,11 +467,12 @@ func fittedRect(dpi uint32, work, cur winRect, center bool) winRect {
 	return winRect{x, y, x + w, y + h}
 }
 
-// desktopPageHTML is the launcher page (launcher.html), shared with the
-// browser version.
-//
 //go:embed launcher.html
-var desktopPageHTML string
+var launcherHTML string
+
+// desktopPageHTML is the launcher page (launcher.html) with its font, shared
+// with the browser version.
+var desktopPageHTML = withFont(launcherHTML)
 
 // webView2RuntimeVersion is Microsoft's documented detection for the Evergreen
 // WebView2 runtime: a non-empty "pv" under the EdgeUpdate client key, machine-

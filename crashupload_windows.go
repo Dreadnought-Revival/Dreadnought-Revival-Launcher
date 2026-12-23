@@ -37,10 +37,11 @@ import (
 
 	"github.com/Dreadnought-Revival/Dreadnought-Revival-Launcher/crashupload"
 	"github.com/Dreadnought-Revival/Dreadnought-Revival-Launcher/logupload"
+	"github.com/Dreadnought-Revival/Dreadnought-Revival-Launcher/offline"
 )
 
 // crashUploadURL is mmogbrain's /launcher/crash (parts under /part, /commit).
-const crashUploadURL = "https://mmog.greybox.sixfoot.live/launcher/crash"
+var crashUploadURL = "https://mmog.greybox.sixfoot.live/launcher/crash"
 
 const (
 	crashUploadMaxAge = 7 * 24 * time.Hour
@@ -125,8 +126,15 @@ func (a *launcherAPI) uploadCrashReports(s gameSession, since time.Time, onExit 
 		sent[n] = true
 	}
 	var todo []crashupload.Report
+	// A crash report of an offline game never goes by itself, only with "Send
+	// offline logs" (offline/sessions.go).
+	offlineGames := offline.Sessions(offlineDataDir())
 	for _, r := range crashupload.Find(a.crashRoots(), since) {
-		if !sent[r.Name] {
+		switch {
+		case sent[r.Name]:
+		case offline.DuringOffline(offlineGames, r.Modified) || crashupload.FromOfflineGame(r):
+			markCrashSent(r.Name)
+		default:
 			todo = append(todo, r)
 		}
 	}

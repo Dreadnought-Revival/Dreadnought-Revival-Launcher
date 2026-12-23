@@ -59,6 +59,16 @@ type launcherSettings struct {
 	// GameLanguage is the game's language, passed as -culture= on Play
 	// (gamelanguage.go); "" = automatic (the game's own choice).
 	GameLanguage string `json:"game_language,omitempty"`
+	// OfflineSync keeps a copy of the player's server save for offline play,
+	// updated after sign-in and after each game (offline_windows.go). Off by
+	// default.
+	OfflineSync bool `json:"offline_sync,omitempty"`
+	// OfflineNewProfile: play offline with the profile kept on this PC, not
+	// with the copy of the save.
+	OfflineNewProfile bool `json:"offline_new_profile,omitempty"`
+	// OfflineAsked: the player was asked once about the save copy, or has
+	// set it in the settings.
+	OfflineAsked bool `json:"offline_sync_asked,omitempty"`
 }
 
 func settingsPath() string {

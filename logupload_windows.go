@@ -60,7 +60,7 @@ import (
 
 // logUploadURL is mmogbrain's /launcher/log, on the same host as clockURL; the
 // chunked upload uses /part and /commit under it.
-const logUploadURL = "https://mmog.greybox.sixfoot.live/launcher/log"
+var logUploadURL = "https://mmog.greybox.sixfoot.live/launcher/log"
 
 const (
 	// logUploadMaxRaw is the most of a log that is sent; a longer one keeps its

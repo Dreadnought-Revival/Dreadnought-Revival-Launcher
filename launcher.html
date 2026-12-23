@@ -6,11 +6,14 @@
   the wordmark top left with the menu under it, the status box and the
   minimize/close buttons top right, PLAY GAME at the right, the news carousel
   beside a side panel, and the account dialogs as two boxes side by side.
-  All styling is the launcher's own (original CSS, system font fallbacks);
-  no files of the original game or its launcher are read, embedded or
-  distributed (IP policy: nothing of the original game ships with this exe).
+  All styling is the launcher's own (original CSS). Headings use Teko (SIL
+  Open Font License, fonts/Teko-OFL.txt), embedded in the exe and put in at
+  "@font-face" below (font_windows.go): nothing is fetched. No files of the
+  original game or its launcher are read, embedded or distributed (IP policy:
+  nothing of the original game ships with this exe).
 -->
 <style>
+  /*@font-face*/
   :root { color-scheme: dark; --orange:#f23404; --orange-dark:#B22B0A; --dim:#636363; --teal:#235757; --ok:#6bdbdf; }
   * { box-sizing: border-box; }
   [hidden] { display:none !important; }
@@ -24,7 +27,7 @@
     background-image: radial-gradient(ellipse at 72% 28%, #1b2a33 0%, #0b1116 45%, #040507 100%);
     background-repeat:no-repeat; background-size:100% auto; }
   body:not(.browser) #frame { transform-origin:0 0; }
-  body.browser #frame { box-shadow: 0 0 0 1px #1c1c1d, 0 20px 60px rgba(0,0,0,.6); }
+  body.browser #frame { flex:none; box-shadow: 0 0 0 1px #1c1c1d, 0 20px 60px rgba(0,0,0,.6); }
 
   /* icons: plain characters */
   .ic { font-style:normal; display:inline-block; }
@@ -32,7 +35,7 @@
 
   /* header */
   .brand { position:absolute; left:0; top:0; width:485px; height:88px; }
-  .brand span { position:absolute; left:16px; top:6px; font:400 64px/1 "Teko","Bahnschrift SemiCondensed","Bahnschrift",sans-serif;
+  .brand span { position:absolute; left:16px; top:6px; max-width:469px; overflow:hidden; white-space:nowrap; font:400 64px/1 "Teko","Bahnschrift SemiCondensed","Bahnschrift",sans-serif;
     letter-spacing:.06em; text-transform:uppercase; color:#fff; }
   #nav { position:absolute; top:105px; left:14px; margin:0; padding:0; list-style:none; display:flex; }
   #nav li { margin-right:30px; }
@@ -125,24 +128,50 @@
 
   /* dialogs, as main.css .modal .content and #linkcreate */
   .box { position:absolute; top:92px; padding:15px 42px; background:rgba(9,15,15,.66); border:1px solid rgba(108,108,108,.15); }
-  .box h1 { font-size:46px; line-height:1.2; text-transform:uppercase; text-align:center; border-bottom:1px solid rgba(108,108,108,.5); margin-bottom:16px; white-space:nowrap; }
+  .box h1 { font-size:46px; line-height:1.2; text-transform:uppercase; text-align:center; border-bottom:1px solid rgba(108,108,108,.5); margin-bottom:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .box label.key { display:block; font:300 18px/24px "Teko","Bahnschrift SemiCondensed","Bahnschrift",sans-serif; text-transform:uppercase; }
   .box input[type=text], .box input[type=password], .box input[type=email] { display:block; width:344px; height:26px; margin-bottom:6px; padding:2px 6px;
     font:15px Helvetica, Arial, sans-serif; color:#000; background:#fff; border:1px solid #a9a9a9; user-select:text; }
   .box .error { min-height:24px; text-align:center; text-transform:uppercase; color:var(--orange); font:300 18px/24px "Teko","Bahnschrift SemiCondensed","Bahnschrift",sans-serif; }
   .box .error.good { color:var(--ok); }
   .account { width:432px; height:452px; }
-  .account .btn { position:absolute; bottom:16px; left:116px; min-width:200px; }
+  /* Centred whatever the label's width; "Forgot password?" above it. */
+  .account .btn { position:absolute; bottom:16px; left:50%; transform:translateX(-50%); min-width:240px; white-space:nowrap; }
   #login, #reset { left:80px; } #register { left:593px; }
-  .account .forgot { position:absolute; bottom:64px; left:42px; }
+  .account .forgot { position:absolute; bottom:74px; left:0; right:0; text-align:center; }
+  .account .forgot .linkbtn { margin:0; }
+  /* GUESS: a "Show" link next to a password field is not the launcher's: a
+     browser or one of its extensions adds it. Made to look like our links. */
+  .box input[type=password] + a, .box input[type=password] + button, .box input[type=password] + span {
+    background:none !important; border:0 !important; color:#8a8a8a !important; }
   #cert .box, #settings .box, #gwog .box { left:252px; width:600px; }
   #cert p, #settings p, #gwog p { font-size:14px; line-height:1.5; color:#d8d8d8; margin-bottom:12px; }
   #cert b, #gwog b { color:#fff; font-weight:normal; }
   .fp { font:12px/1.5 Consolas, monospace; color:#d8d8d8; word-break:break-all; user-select:text; background:rgba(0,0,0,.5);
     border:1px solid #333; padding:8px 10px; margin:2px 0 12px; }
   .buttons { display:flex; justify-content:center; gap:10px; margin-top:6px; }
+  .buttons .btn { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 24px; }
+  /* A dialog never grows into the row under it, whatever its text. */
+  #servers .box, #cert .box, #gwog .box { max-height:452px; overflow-y:auto; scrollbar-width:thin; scrollbar-color:#555 transparent; }
   #settings { position:absolute; inset:0; z-index:10; background:rgba(4,5,7,.55); display:none; }
   #settings.shown { display:block; }
+  #offlinebox, #savebox { position:absolute; inset:0; z-index:10; background:rgba(4,5,7,.55); display:none; }
+  #offlinebox.shown, #savebox.shown { display:block; }
+  #offlinebox .box, #savebox .box { left:252px; width:600px; background:rgba(9,15,15,.96); }
+  #offlinebox .box { top:60px; max-height:545px; overflow-y:auto; scrollbar-width:thin; scrollbar-color:#555 transparent; }
+  #savebox .box { top:170px; }
+  #offlinebox p, #savebox p { font-size:14px; line-height:1.5; color:#d8d8d8; margin-bottom:10px; }
+  #offlinebox p.warn { color:var(--orange); }
+  #offlinebox input[type=text] { display:block; width:344px; height:26px; margin-bottom:8px; padding:2px 6px;
+    font:15px Helvetica, Arial, sans-serif; color:#000; background:#fff; border:1px solid #a9a9a9; user-select:text; }
+  #off-main .links { display:flex; flex-wrap:wrap; justify-content:center; margin:10px 0 0; }
+  #off-bar { height:8px; background:rgba(0,0,0,.6); border:1px solid #333; margin-bottom:6px; }
+  #off-bar i { display:block; width:0; height:100%; background:var(--orange); }
+  #off-update { display:flex; flex-wrap:wrap; gap:4px 16px; align-items:baseline; color:var(--ok); margin-bottom:6px; }
+  #off-update .linkbtn { color:var(--orange); }
+  #offline { top:52px; } /* the "Cannot reach the server" box has two buttons */
+  .state-box .btn { display:block; margin:8px auto 0; white-space:nowrap; }
+  [hidden].offline-only { display:none; }
   .browser .desktop-only { display:none; }
   #settings .box { top:68px; max-height:540px; overflow-y:auto; scrollbar-width:thin; scrollbar-color:#555 transparent; background:rgba(9,15,15,.94); }
   .path { font-size:14px; color:#fff; word-break:break-all; user-select:text; }
@@ -170,8 +199,14 @@
   .srv.on { border-color:var(--orange); cursor:default; }
   .srv .n { display:block; font:300 24px/1.1 "Teko","Bahnschrift SemiCondensed","Bahnschrift",sans-serif; text-transform:uppercase; }
   .srv .d { display:block; font-size:12px; color:#9a9a9a; word-break:break-all; }
-  #signin-server { position:absolute; left:80px; top:552px; color:#9a9a9a; font-size:13px; }
-  #signin-server b { color:#fff; font-weight:normal; margin-right:10px; }
+  /* The row between the screen and the footer: the server line (sign-in) and,
+     on every screen, "Play offline". */
+  #bar { position:absolute; left:15px; right:15px; top:551px; height:27px; display:flex; align-items:center; gap:16px; z-index:5; }
+  #signin-server { flex:1; min-width:0; display:flex; align-items:baseline; gap:8px; padding-left:65px; color:#9a9a9a; font-size:13px; white-space:nowrap; }
+  #signin-server b { color:#fff; font-weight:normal; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  #signin-server .linkbtn { flex:none; margin:0; }
+  #offlinelink { flex:none; margin:0 0 0 auto; height:26px; padding:0 16px; font-size:20px; line-height:24px; border:1px solid #555; background:rgba(0,0,0,.35); }
+  #offlinelink:hover { border-color:var(--orange); }
   #update { position:absolute; left:500px; top:22px; width:360px; text-align:right; font-size:12px; color:#d8d8d8; z-index:4; }
   #update .linkbtn { margin:0 0 0 10px; font-size:18px; line-height:16px; color:var(--orange); }
   #update .linkbtn:hover { color:#fff; }
@@ -186,9 +221,11 @@
   #certlist .row span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #certlist .row .linkbtn { margin:0; font-size:16px; }
 
-  /* footer */
-  .copyright { position:absolute; left:18px; bottom:26px; color:var(--dim); letter-spacing:.02em; }
-  #where { position:absolute; right:15px; bottom:26px; color:var(--dim); text-align:right; max-width:520px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* footer: a row of its own, the attribution line whole (it wraps to a
+     second line), the server's name cut short before it can run into it */
+  #footer { position:absolute; left:18px; right:15px; bottom:5px; display:flex; gap:24px; align-items:flex-end; color:var(--dim); font-size:10.5px; line-height:1.4; }
+  .copyright { flex:1; min-width:0; letter-spacing:.02em; }
+  #where { flex:0 1 auto; max-width:320px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:right; }
 </style>
 <div id="frame">
   <h1 class="brand" data-drag><span>Dreadnought</span></h1>
@@ -215,6 +252,7 @@
         <h2>Cannot reach the server</h2>
         <p id="offline-why"></p>
         <button class="btn" onclick="reloadNews()">Try again</button>
+        <button class="btn" onclick="openOffline()">Play offline</button>
       </div>
     </div>
     <div id="panel">
@@ -240,7 +278,7 @@
       <input id="login-id" type="text" autocomplete="username" maxlength="254" spellcheck="false">
       <label class="key" for="login-pw">Password</label>
       <input id="login-pw" type="password" autocomplete="current-password" maxlength="256">
-      <label class="option remember"><input type="checkbox" id="login-remember" checked><span>Remember me<small>Keeps your password, encrypted for your Windows user, so the launcher signs you in by itself.</small></span></label>
+      <label class="option remember"><input type="checkbox" id="login-remember" checked><span>Remember me<small>Keeps your password, encrypted, on this PC, so the launcher signs you in by itself.</small></span></label>
       <div class="forgot"><button type="button" class="linkbtn" onclick="openReset()">Forgot password?</button></div>
       <button class="btn" id="login-go" type="submit">Sign in</button>
     </form>
@@ -271,7 +309,6 @@
       <label class="option remember"><input type="checkbox" id="reg-remember" checked><span>Remember me</span></label>
       <button class="btn" id="register-go" type="submit">Create account</button>
     </form>
-    <div id="signin-server">SERVER <b class="srvname"></b><button class="linkbtn" onclick="openServers()">Change…</button></div>
   </section>
 
   <!-- the server picker (servers_windows.go): built-in, then serverlist.yaml -->
@@ -349,6 +386,15 @@
         <span>Close the launcher when the game starts<small>Off: it hides and comes back when the game closes.</small></span></label>
       <label class="option desktop-only"><input type="checkbox" id="opt-trayMinimize" onchange="setOpt('trayMinimize', this)">
         <span>Minimize to the system tray</span></label>
+      <label class="key" style="margin-top:8px">Offline mode</label>
+      <label class="option"><input type="checkbox" id="opt-offlineSync" onchange="setOpt('offlineSync', this).then(showOfflineInfo)">
+        <span>Keep a copy of my save for offline play<small>Downloads your hangar from the server after you sign in and after each game. It goes one way: offline progress is not saved to your account.</small></span></label>
+      <div class="links">
+        <button class="linkbtn" onclick="closeSettings(); openOffline()">Play offline…</button>
+        <button class="linkbtn offline-only" onclick="closeSettings(); openOffline(true)" hidden>New offline profile…</button>
+        <button class="linkbtn offline-data" onclick="closeSettings(); openOffline(); sendOfflineLogs()" hidden>Send offline logs</button>
+        <button class="linkbtn offline-data" onclick="closeSettings(); openOffline().then(askRemoveOffline)" hidden>Remove offline mode…</button>
+      </div>
       <label class="key" style="margin-top:8px" for="opt-language">Game language<small>from the next Play</small></label>
       <select id="opt-language" onchange="setLanguage(this)"></select>
       <label class="key" style="margin-top:8px">Server</label>
@@ -361,8 +407,77 @@
     </div>
   </section>
 
-  <div class="copyright">DREADNOUGHT COMMUNITY PRIVATE SERVER. Not affiliated with Grey Box, Six Foot or YAGER. Dreadnought imagery © Rocketry Games, Inc. Used with permission. All rights reserved.<span id="version"></span></div>
-  <div id="where"></div>
+  <!-- OFFLINE MODE: play with bots on this PC (offline_windows.go). The
+       package is downloaded only when the player presses the button
+       (offline_package_windows.go). -->
+  <div id="bar">
+    <div id="signin-server" hidden>SERVER <b class="srvname"></b><button class="linkbtn" onclick="openServers()">Change…</button></div>
+    <button class="linkbtn" id="offlinelink" onclick="openOffline()">Play offline</button>
+  </div>
+  <section id="offlinebox" onclick="if (event.target === this) closeOffline()">
+    <div class="box">
+      <h1>Offline mode</h1>
+      <div id="off-main">
+        <p>Play with bots on this PC, also while the server cannot be reached.</p>
+        <p class="warn">Offline progress is not saved to your account.</p>
+        <p id="off-missing" hidden>Offline mode is an extra download. It comes from this launcher's releases on GitHub, so it can be downloaded while our server is down.</p>
+        <div id="off-ready" hidden>
+          <label class="option"><input type="radio" name="offprofile" id="off-copy" onchange="setOfflineProfile(false)">
+            <span>My save<small id="off-copy-date"></small></span></label>
+          <label class="option"><input type="radio" name="offprofile" id="off-local" onchange="setOfflineProfile(true)">
+            <span>Offline profile on this PC<small>A captain of its own, starting like a new player.</small></span></label>
+          <div id="off-namerow" hidden>
+            <label class="key" for="off-name">Captain name</label>
+            <input id="off-name" type="text" maxlength="32" spellcheck="false">
+          </div>
+          <div class="links"><button class="linkbtn" id="off-new" onclick="newOfflineProfile()" hidden>New offline profile</button></div>
+          <div id="off-update" hidden><span>An update of offline mode is available.</span><button class="linkbtn" id="off-updbtn" onclick="downloadOffline()">Download update</button></div>
+        </div>
+        <div id="off-progress" hidden>
+          <div id="off-bar"><i></i></div>
+          <p><span id="off-amount"></span> <button class="linkbtn" onclick="cancelDownload()">Cancel</button></p>
+        </div>
+        <div class="error" id="off-msg"></div>
+        <div class="buttons">
+          <button class="btn" id="off-get" onclick="downloadOffline()" hidden>Download offline mode</button>
+          <button class="btn" id="off-play" onclick="playOffline()" hidden>Play offline</button>
+          <button class="btn btn-cancel" onclick="closeOffline()">Close</button>
+        </div>
+        <div class="links">
+          <button class="linkbtn offline-data" id="off-send" onclick="sendOfflineLogs()" title="The logs of your last offline game, without computer name, user name and keys" hidden>Send offline logs</button>
+          <button class="linkbtn offline-data" onclick="askRemoveOffline()" hidden>Remove offline mode…</button>
+        </div>
+      </div>
+      <div id="off-remove" hidden>
+        <p>Remove offline mode? The download, this PC's offline certificate and the offline logs are deleted, and logs not sent yet are discarded. Your game and your account are not touched.</p>
+        <label class="option" id="off-delrow"><input type="checkbox" id="off-delprofile">
+          <span>Also delete my offline profile and the copy of my save<small>Offline progress cannot be brought back.</small></span></label>
+        <div class="error" id="off-rmmsg"></div>
+        <div class="buttons">
+          <button class="btn" id="off-rm" onclick="removeOffline()">Remove</button>
+          <button class="btn btn-cancel" onclick="closeRemove()">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- asked once after a sign-in (offline_send_windows.go SaveQuestion) -->
+  <section id="savebox">
+    <div class="box">
+      <h1>Offline play</h1>
+      <p>Keep a copy of your save on this PC for offline play?</p>
+      <p class="small">It goes one way, from the server to this PC: offline progress is not saved to your account. You can change this in Settings.</p>
+      <div class="buttons">
+        <button class="btn" onclick="answerSave(true)">Yes</button>
+        <button class="btn btn-cancel" onclick="answerSave(false)">No</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="footer">
+    <div class="copyright">DREADNOUGHT COMMUNITY PRIVATE SERVER. Not affiliated with Grey Box, Six Foot or YAGER. Dreadnought imagery © Rocketry Games, Inc. Used with permission. All rights reserved.<span id="version"></span></div>
+    <div id="where"></div>
+  </div>
   <div id="note"></div>
 </div>
 <script>
@@ -386,14 +501,20 @@
       watchScale();
     }, { once: true });
   }
+  // In a browser the layout only shrinks, to fit a small window.
+  function fitBrowser() {
+    const s = Math.min(1, innerWidth / 1105, innerHeight / 620);
+    $('frame').style.transform = s < 0.998 ? 'scale(' + s + ')' : '';
+  }
   if (desktop) { addEventListener('resize', fit); fit(); watchScale(); }
+  else { addEventListener('resize', fitBrowser); fitBrowser(); }
   let state = {};
   let server = { name: '', ip: '' };
 
   // ---- the borderless window: drag by the background ----------------------
   document.addEventListener('mousedown', e => {
     if (!desktop || e.button !== 0) return;
-    if (e.target.closest('button, a, input, select, textarea, label, .box, #panel, #carousel, #settings, .fp, .path')) return;
+    if (e.target.closest('button, a, input, select, textarea, label, .box, #panel, #carousel, #settings, #offlinebox, #savebox, .fp, .path')) return;
     dnWindow('move');
   });
 
@@ -401,8 +522,22 @@
   function show(view) {
     for (const v of ['servers', 'cert', 'gwog', 'signin', 'home']) $(v).classList.toggle('shown', v === view);
     $('nav').hidden = view !== 'home';
+    $('signin-server').hidden = view !== 'signin';
+    if (view !== 'home') $('savebox').classList.remove('shown');
+    fitText();
     if (view === 'signin') setTimeout(() => $($('login-id').value ? 'login-pw' : 'login-id').focus(), 50);
   }
+  // Headings and big buttons must fit their box with any font: Teko is
+  // embedded, but a fallback (an old browser, blocked data: fonts) is much
+  // wider. Shrinks until the text fits; the CSS's ellipsis is the last resort.
+  function fitText() {
+    for (const el of document.querySelectorAll('.brand span, .box h1, .buttons .btn, .state-box h2')) {
+      el.style.fontSize = '';
+      let size = parseFloat(getComputedStyle(el).fontSize);
+      while (el.scrollWidth > el.clientWidth && el.clientWidth && size > 20) el.style.fontSize = (--size) + 'px';
+    }
+  }
+  if (document.fonts) document.fonts.ready.then(fitText);
   function say(el, text, kind) { $(el).textContent = text || ''; $(el).className = $(el).className.replace(/\s*\b(bad|good)\b/g, '') + (kind ? ' ' + kind : ''); }
 
   // ---- account ------------------------------------------------------------
@@ -425,6 +560,7 @@
     if (id.includes('@')) $('reset-email').value = id;
     say('reset-msg', ''); say('login-msg', '');
     $('login').hidden = true; $('reset').hidden = false;
+    fitText();
     setTimeout(() => $('reset-email').focus(), 50);
   }
   function closeReset(msg) {
@@ -459,6 +595,7 @@
     say(mode + '-msg', '');
     $('login-pw').value = ''; $('reg-pw').value = '';
     home(r.username);
+    askSaveCopy();
   }
   function home(username) {
     state.signedIn = true; state.username = username;
@@ -492,6 +629,13 @@
     $('play').disabled = false;
     // r.exitCrash (a non-zero exit after the game's clean shutdown) is not
     // reported: the player saw a normal close (launcher_api_windows.go).
+    // The offline game: its server is gone with it, or went first.
+    if (offlinePlayed) {
+      offlinePlayed = false;
+      say('off-msg', '');
+      showOfflineInfo(); // "Send offline logs" has a game to send now
+      if (r.serverStopped) { say('playmsg', 'The offline server stopped during the game. Its log is in the offline folder.', 'bad'); showOfflineInfo(); return; }
+    }
     if (r.crashed) say('playmsg', 'Dreadnought closed unexpectedly' + (r.exitCode ? ' (exit code ' + r.exitCode + ')' : '') + '. "Game logs" in the menu opens its log folder.', 'bad');
     else say('playmsg', 'Welcome back, Captain.', 'good');
     dnNews();
@@ -503,10 +647,160 @@
     if ($('home').classList.contains('shown') && !$('settings').classList.contains('shown') && !$('play').disabled) play();
   }
   function dnTrayLogs(r) { if (r && !r.ok) say('playmsg', r.error, 'bad'); }
+  // ---- offline mode -------------------------------------------------------
+  let offlineInfo = {}, offlinePlayed = false, downloadTimer = 0;
+  const megabytes = n => Math.max(1, Math.round(n / 1048576));
+  // About 20 MB until the release has been asked (only once the player opens
+  // the offline box).
+  function downloadSize() { return ' (about ' + (offlineInfo.sizeBytes ? megabytes(offlineInfo.sizeBytes) : 20) + ' MB)'; }
+  async function showOfflineInfo() {
+    const i = offlineInfo = await dnOfflineInfo();
+    for (const el of document.querySelectorAll('.offline-only')) el.hidden = !i.installed;
+    for (const el of document.querySelectorAll('.offline-data')) el.hidden = !(i.installed || i.waiting);
+    const busy = !!i.downloading;
+    $('off-missing').hidden = !!i.installed;
+    $('off-ready').hidden = !i.installed;
+    $('off-play').hidden = !i.installed;
+    $('off-get').hidden = !!i.installed || busy;
+    $('off-get').textContent = 'Download offline mode' + downloadSize();
+    $('off-update').hidden = !(i.outdated && !busy);
+    $('off-updbtn').textContent = 'Download update' + downloadSize();
+    $('off-progress').hidden = !busy;
+    $('off-copy').disabled = !i.saveDate;
+    $('off-copy').checked = !i.newProfile;
+    $('off-local').checked = !!i.newProfile;
+    $('off-copy-date').textContent = i.saveDate ? 'Your hangar as copied on ' + i.saveDate + '.'
+      : 'No copy yet. Turn on "Keep a copy of my save for offline play" in Settings while the server can be reached.';
+    $('off-new').hidden = !i.localProfile;
+    $('off-namerow').hidden = !(i.newProfile && !i.localProfile);
+    if (!$('off-name').value) $('off-name').value = i.name || '';
+    if (busy) watchDownload();
+    fitText();
+  }
+  async function openOffline(fresh) {
+    say('off-msg', ''); resetNewProfile(); closeRemove();
+    $('off-play').disabled = false;
+    if (fresh) await dnSetOption('offlineNewProfile', true);
+    $('offlinebox').classList.add('shown');
+    await showOfflineInfo();
+    // Only now, with the box open: how large the download is.
+    if (!offlineInfo.downloading && (!offlineInfo.installed || offlineInfo.outdated) && !offlineInfo.sizeBytes) dnOfflineCheck();
+  }
+  function closeOffline() { $('offlinebox').classList.remove('shown'); }
+  function dnOfflineCheckResult(r) {
+    if (r.ok) { showOfflineInfo(); return; }
+    // With a package installed the old one plays on: nothing to report.
+    if (!offlineInfo.installed) say('off-msg', r.error, 'bad');
+  }
+  async function downloadOffline() {
+    say('off-msg', '');
+    await dnOfflineDownload();
+    showOfflineInfo();
+  }
+  function cancelDownload() { dnOfflineCancel(); }
+  function watchDownload() {
+    if (downloadTimer) return;
+    const tick = async () => {
+      const p = await dnOfflineProgress();
+      if (p.downloading) {
+        const part = p.total ? Math.min(1, p.done / p.total) : 0;
+        $('off-bar').firstElementChild.style.width = (100 * part) + '%';
+        $('off-amount').textContent = p.total ? megabytes(p.done) + ' of ' + megabytes(p.total) + ' MB' : 'Downloading…';
+        downloadTimer = setTimeout(tick, 400);
+        return;
+      }
+      downloadTimer = 0;
+      await showOfflineInfo();
+      if (p.downloadError) say('off-msg', p.downloadError, 'bad');
+      else say('off-msg', 'Offline mode is ready.', 'good');
+    };
+    downloadTimer = setTimeout(tick, 100);
+  }
+  function askRemoveOffline() {
+    say('off-rmmsg', '');
+    $('off-delprofile').checked = false;
+    $('off-delrow').hidden = !offlineInfo.hasProfile;
+    $('off-rm').disabled = false;
+    $('off-main').hidden = true; $('off-remove').hidden = false;
+    $('offlinebox').classList.add('shown');
+  }
+  function closeRemove() { $('off-remove').hidden = true; $('off-main').hidden = false; }
+  function removeOffline() {
+    $('off-rm').disabled = true;
+    say('off-rmmsg', 'Removing… Windows may ask you to confirm the certificate.', 'good');
+    dnOfflineRemove($('off-delprofile').checked);
+  }
+  async function dnOfflineRemoveResult(r) {
+    $('off-rm').disabled = false;
+    if (!r.ok) { say('off-rmmsg', r.error, 'bad'); return; }
+    closeRemove();
+    $('opt-offlineSync').checked = false;
+    await showOfflineInfo();
+    say('off-msg', r.message, 'good');
+  }
+  function sendOfflineLogs() {
+    $('off-send').disabled = true;
+    say('off-msg', 'Preparing the logs…', 'good');
+    dnSendOfflineLogs();
+  }
+  function dnSendOfflineLogsResult(r) {
+    $('off-send').disabled = false;
+    say('off-msg', r.message, r.ok ? 'good' : 'bad');
+  }
+  // ---- the save copy, asked once ------------------------------------------
+  function askSaveCopy() { if (typeof window.dnSaveQuestion === 'function') dnSaveQuestion(); }
+  function dnSaveQuestionResult(r) {
+    // Not over a dialog the player opened, and not once they left the screen.
+    if (!r.ask || !$('home').classList.contains('shown') || $('settings').classList.contains('shown') || $('offlinebox').classList.contains('shown')) return;
+    $('savebox').classList.add('shown');
+    fitText();
+  }
+  async function answerSave(yes) {
+    $('savebox').classList.remove('shown');
+    await dnAnswerSaveQuestion(yes);
+    $('opt-offlineSync').checked = yes;
+    showOfflineInfo();
+  }
+  async function setOfflineProfile(local) { await dnSetOption('offlineNewProfile', local); showOfflineInfo(); }
+  // Removing the offline profile loses its progress: asked twice.
+  function resetNewProfile() { $('off-new').dataset.sure = ''; $('off-new').textContent = 'New offline profile'; }
+  function newOfflineProfile() {
+    if (!$('off-new').dataset.sure) {
+      $('off-new').dataset.sure = '1';
+      $('off-new').textContent = 'Delete the offline progress and start over?';
+      return;
+    }
+    resetNewProfile();
+    dnNewOfflineProfile();
+  }
+  function dnNewOfflineProfileResult(r) {
+    say('off-msg', r.ok ? 'The next offline game starts a new profile.' : r.error, r.ok ? 'good' : 'bad');
+    showOfflineInfo();
+  }
+  function playOffline() {
+    $('off-play').disabled = true;
+    say('off-msg', 'Starting the server on this PC. This can take a minute…', 'good');
+    dnPlayOffline($('off-name').value.trim());
+  }
+  function dnOfflineResult(r) {
+    if (!r.ok) {
+      $('off-play').disabled = false;
+      say('off-msg', r.error, 'bad');
+      if (r.gwogMod) { closeOffline(); showGwog(r.gwogMod, () => afterCert(), true); }
+      if (r.game) { closeOffline(); openSettings(); $('gamepath').classList.add('missing'); say('gamemsg', r.error); }
+      return;
+    }
+    offlinePlayed = true;
+    closeOffline();
+    $('play').disabled = true;
+    say('playmsg', 'Offline game started. ' + r.notice, 'good');
+    if (state.signedIn) show('home');
+  }
+
   function dnBrowserStarted() { say('playmsg', 'Dreadnought is starting. You can close this tab.', 'good'); }
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') closeSettings();
-    if (e.key === 'Enter' && $('home').classList.contains('shown') && !$('settings').classList.contains('shown') && !$('play').disabled) play();
+    if (e.key === 'Escape') { closeSettings(); closeOffline(); $('savebox').classList.remove('shown'); } // unanswered: asked again
+    if (e.key === 'Enter' && $('home').classList.contains('shown') && !['settings', 'offlinebox', 'savebox'].some(id => $(id).classList.contains('shown')) && !$('play').disabled) play();
   });
 
   // ---- certificate --------------------------------------------------------
@@ -695,7 +989,7 @@
     'dn-launcher.json': 'Set in dn-launcher.json',
     'Linux launcher': 'Found by the Linux launcher',
   };
-  function openSettings() { say('gamemsg', ''); showCerts(); $('settings').classList.add('shown'); }
+  function openSettings() { say('gamemsg', ''); showCerts(); $('settings').classList.add('shown'); fitText(); showOfflineInfo(); }
   function closeSettings() { $('settings').classList.remove('shown'); }
   function showGame(g) {
     g = g || {};
@@ -914,6 +1208,7 @@
     $('opt-closeOnPlay').checked = !!s.closeOnPlay;
     $('opt-trayMinimize').checked = !!s.trayMinimize;
     showLanguages(s);
+    $('opt-offlineSync').checked = !!s.offlineSync;
     if (s.signedIn) $('name').textContent = s.username;
     else if (s.identifier) $('login-id').value = s.identifier;
     renderServers();
@@ -921,6 +1216,8 @@
     if (s.servers && s.servers.unset) openServers();
     else if (s.game && s.game.gwogMod && s.game.gwogMod.length && !s.game.gwogKept) showGwog(s.game.gwogMod, next);
     else next();
+    if (s.signedIn) askSaveCopy();
+    showOfflineInfo();
     dnNews();
     dnPatchNotes();
     // After the window is up: Windows' removal question belongs to it.

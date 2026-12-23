@@ -19,6 +19,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/Dreadnought-Revival/Dreadnought-Revival-Launcher/offline"
 )
 
 type launcherAPI struct {
@@ -40,6 +42,24 @@ type launcherAPI struct {
 	game        *os.Process
 	gameStarted time.Time
 
+	// offline is the offline game Play offline started (offline_windows.go);
+	// saveMu lets one copy of the save be made at a time.
+	offline *offlineSession
+	// starting is set while Play works on starting the online game, so that
+	// Play offline cannot start a second one meanwhile.
+	starting bool
+	// key names the server in use (credentialServer), for the save copy.
+	key         string
+	saveMu      sync.Mutex
+	syncAtStart sync.Once
+
+	// The offline package's download (offline_package_windows.go); swapping
+	// is set while the new package is put in place. sendMu lets one upload of
+	// offline logs run at a time.
+	download packageDownload
+	swapping bool
+	sendMu   sync.Mutex
+
 	// netMu keeps a server switch (servers_windows.go) from running while the
 	// news or Play is using the server setup, and the other way round.
 	netMu sync.Mutex
@@ -58,6 +78,7 @@ func newLauncherAPI(exeDir string, cfg Config, owner func() uintptr) *launcherAP
 // or own a.
 func (a *launcherAPI) loadSaved() {
 	a.token, a.username, a.saved = "", "", storedCredentials{}
+	a.key = credentialServer
 	creds, ok := loadCredentials()
 	if !ok {
 		return
@@ -71,6 +92,10 @@ func (a *launcherAPI) loadSaved() {
 func (a *launcherAPI) Init() map[string]any {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	// A player signed in by "Remember me" gets the save copied at start too.
+	if a.username != "" {
+		a.syncAtStart.Do(func() { go a.afterSignIn() })
+	}
 	server := a.cfg.Server
 	if server == "" {
 		server = a.cfg.GatewayIP
@@ -82,7 +107,8 @@ func (a *launcherAPI) Init() map[string]any {
 		"logWindow": settings.LogWindow, "verboseLog": settings.VerboseLog, "logUpload": !settings.NoLogUpload,
 		"closeOnPlay": settings.CloseOnPlay, "trayMinimize": settings.TrayMinimize, "version": launcherVersion,
 		"language": settings.GameLanguage, "languages": gameLanguages,
-		"servers": a.serverInfo()}
+		"offlineSync": settings.OfflineSync,
+		"servers":     a.serverInfo()}
 	machineMu.RLock()
 	ca, caSource := pendingCA, pendingCASource
 	machineMu.RUnlock()
@@ -157,11 +183,18 @@ func (a *launcherAPI) SetOption(name string, on bool) bool {
 			settings.CloseOnPlay = on
 		case "trayMinimize":
 			settings.TrayMinimize = on
+		case "offlineSync":
+			settings.OfflineSync, settings.OfflineAsked = on, true
+		case "offlineNewProfile":
+			settings.OfflineNewProfile = on
 		default:
 			known = false
 		}
 		return known
 	})
+	if name == "offlineSync" && on && err == nil {
+		go a.syncSave()
+	}
 	return known && err == nil
 }
 
@@ -226,6 +259,9 @@ func (a *launcherAPI) Submit(mode, username, identifier, password string, rememb
 	if remember {
 		creds.Password = password
 	}
+	// The save copy for offline play, when that is on, and offline logs that
+	// waited for a sign-in.
+	defer func() { go a.afterSignIn() }()
 	if err := saveCredentials(creds); err != nil {
 		fmt.Printf("[!] Could not remember this sign-in (%v)\n", err)
 	}
@@ -340,7 +376,13 @@ func (a *launcherAPI) Play() map[string]any {
 	}
 	a.mu.Lock()
 	token, username := a.token, a.username
+	a.starting = true
 	a.mu.Unlock()
+	defer func() {
+		a.mu.Lock()
+		a.starting = false
+		a.mu.Unlock()
+	}()
 	if ca := currentCA(); ca != nil && !caTrusted(ca) {
 		return map[string]any{"ok": false, "cert": true,
 			"error": "Install the public testing certificate first; the game cannot connect without it."}
@@ -363,6 +405,12 @@ func (a *launcherAPI) Play() map[string]any {
 			return map[string]any{"ok": false, "error": "Your sign-in has expired. Please sign in again.", "signIn": true}
 		}
 	}
+	// An offline game the launcher did not see end is over now: what is written
+	// from here on belongs to this game (offline/sessions.go).
+	if !a.OfflineRunning() {
+		offline.CloseOpenSessions(offlineDataDir(), time.Now())
+	}
+	go a.flushOfflineLogs()
 	// The last session's log, if it was not sent when that game closed. Read
 	// now, because starting the game replaces DreadGame.log; sent meanwhile.
 	if p := a.prepareGameLog(gameSession{exitCode: -1, late: true}); p != nil {
@@ -386,7 +434,7 @@ func (a *launcherAPI) Play() map[string]any {
 	}
 	go afterGwog(game.Pid)
 	a.mu.Lock()
-	a.game, a.gameStarted = game, started
+	a.game, a.gameStarted, a.offline = game, started, nil
 	a.mu.Unlock()
 	noteCertUsed(currentCA(), currentServerName)
 	return map[string]any{"ok": true, "serverIP": a.serverIP()}
@@ -395,14 +443,43 @@ func (a *launcherAPI) Play() map[string]any {
 // WaitGame blocks until the game Play started has closed and says how it
 // went: its exit code and whether it looks like a crash -- a non-zero exit
 // code, or a crash folder the game wrote while it ran. ok is false when no
-// game was started.
+// game was started. For an offline game it also waits for the offline server
+// to stop.
 func (a *launcherAPI) WaitGame() map[string]any {
 	a.mu.Lock()
-	game, started := a.game, a.gameStarted
+	game, started, session := a.game, a.gameStarted, a.offline
 	a.mu.Unlock()
+	if session != nil {
+		<-session.done
+		a.mu.Lock()
+		if a.offline == session {
+			a.offline = nil
+		}
+		a.mu.Unlock()
+		return session.result
+	}
 	if game == nil {
 		return map[string]any{"ok": false}
 	}
+	result := a.waitFor(game, started, false)
+	go a.syncSave()
+	return result
+}
+
+// waitOnline is WaitGame for the browser launcher, which copies the save
+// itself before it exits.
+func (a *launcherAPI) waitOnline() {
+	a.mu.Lock()
+	game, started := a.game, a.gameStarted
+	a.mu.Unlock()
+	if game != nil {
+		a.waitFor(game, started, false)
+	}
+}
+
+// waitFor waits for a game this launcher started. Nothing of an offline game
+// is sent to the server: no log, no crash report.
+func (a *launcherAPI) waitFor(game *os.Process, started time.Time, isOffline bool) map[string]any {
 	code := -1
 	state, err := game.Wait()
 	if err == nil {
@@ -428,7 +505,11 @@ func (a *launcherAPI) WaitGame() map[string]any {
 	// quit has (gameLogClosedCleanly): the player saw a normal close.
 	exitCrash := false
 	if crashed {
-		if dir := a.newestLogFolder(); dir != "" {
+		dir := a.newestLogFolder()
+		if isOffline {
+			dir = filepath.Join(os.Getenv("LOCALAPPDATA"), "DreadGame", "Saved_"+offline.SavedSuffix, "Logs")
+		}
+		if dir != "" {
 			p := filepath.Join(dir, "DreadGame.log")
 			if info, err := os.Stat(p); err == nil && !info.ModTime().Before(started) && gameLogClosedCleanly(p) {
 				crashed, exitCrash = false, true
@@ -440,8 +521,10 @@ func (a *launcherAPI) WaitGame() map[string]any {
 		how = ", after a clean shutdown"
 	}
 	fmt.Printf("[*] The game closed (exit code %d%s) after %s\n", code, how, time.Since(started).Round(time.Second))
-	go a.uploadGameLogAfterGame(gameSession{exitCode: code, crashed: crashed, seconds: int(time.Since(started).Seconds())})
-	if crashed || exitCrash {
+	if !isOffline {
+		go a.uploadGameLogAfterGame(gameSession{exitCode: code, crashed: crashed, seconds: int(time.Since(started).Seconds())})
+	}
+	if !isOffline && (crashed || exitCrash) {
 		go a.uploadCrashReportsAfterGame(gameSession{exitCode: code, crashed: crashed, seconds: int(time.Since(started).Seconds())}, started, exitCrash)
 	}
 	return map[string]any{"ok": true, "exitCode": code, "crashed": crashed, "exitCrash": exitCrash,
@@ -452,7 +535,7 @@ func (a *launcherAPI) WaitGame() map[string]any {
 func (a *launcherAPI) GameRunning() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return a.game != nil
+	return a.game != nil || offlineRunningLocked(a.offline)
 }
 
 // gameSavedFolders are the game's Saved folders (the parents of

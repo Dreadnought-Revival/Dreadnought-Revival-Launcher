@@ -30,6 +30,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -73,6 +74,27 @@ const browserBridgeJS = `<script>
       if (r.ok) setTimeout(dnBrowserStarted, 2500);
     }, e => dnPlayResult({ ok: false, error: String(e) }));
   };
+  // Offline mode (offline_windows.go). A request cannot stay open for a
+  // whole game, so the page asks until the game is over.
+  window.dnOfflineInfo = () => dnCall('offlineInfo');
+  window.dnNewOfflineProfile = () => { dnCall('newOfflineProfile').then(dnNewOfflineProfileResult, e => dnNewOfflineProfileResult({ ok: false, error: String(e) })); };
+  window.dnOfflineCheck = () => { dnCall('offlineCheck').then(dnOfflineCheckResult, e => dnOfflineCheckResult({ ok: false, error: String(e) })); };
+  window.dnOfflineDownload = () => dnCall('offlineDownload');
+  window.dnOfflineProgress = () => dnCall('offlineProgress');
+  window.dnOfflineCancel = () => dnCall('offlineCancel');
+  window.dnOfflineRemove = (p) => { dnCall('offlineRemove', [p]).then(dnOfflineRemoveResult, e => dnOfflineRemoveResult({ ok: false, error: String(e) })); };
+  window.dnSaveQuestion = () => { dnCall('saveQuestion').then(dnSaveQuestionResult, () => {}); };
+  window.dnAnswerSaveQuestion = (yes) => dnCall('answerSaveQuestion', [yes]);
+  window.dnSendOfflineLogs = () => { dnCall('sendOfflineLogs').then(dnSendOfflineLogsResult, e => dnSendOfflineLogsResult({ ok: false, message: String(e) })); };
+  const dnWaitOffline = () => setTimeout(() => dnCall('offlineRunning').then(running => {
+    if (running) dnWaitOffline(); else dnCall('waitGame').then(dnGameExited, () => {});
+  }, dnWaitOffline), 5000);
+  window.dnPlayOffline = (name) => {
+    dnCall('playOffline', [name]).then(r => {
+      dnOfflineResult(r);
+      if (r.ok) dnWaitOffline();
+    }, e => dnOfflineResult({ ok: false, error: String(e) }));
+  };
   // Tells the launcher the page is still open; it exits once nobody is.
   setInterval(() => dnCall('ping').catch(() => {}), 10000);
 </script>
@@ -104,6 +126,7 @@ func runBrowserLauncher(exeDir string, cfg Config) error {
 
 	var mu sync.Mutex
 	var lastSeen time.Time // zero until the page first loads
+	var syncing atomic.Bool
 
 	port := listener.Addr().(*net.TCPAddr).Port
 	mux := http.NewServeMux()
@@ -198,10 +221,48 @@ func runBrowserLauncher(exeDir string, cfg Config) error {
 		case "play":
 			res := api.Play()
 			if res["ok"] == true {
-				// Let the page show the result before the server goes away.
-				time.AfterFunc(3*time.Second, finish)
+				if loadSettings().OfflineSync {
+					// Stay until the game closes, to copy the save then
+					// (the desktop window does it too).
+					syncing.Store(true)
+					go func() {
+						api.waitOnline()
+						api.syncSave()
+						finish()
+					}()
+				} else {
+					// Let the page show the result before the server goes away.
+					time.AfterFunc(3*time.Second, finish)
+				}
 			}
 			out = res
+		case "offlineInfo":
+			out = api.OfflineInfo()
+		case "offlineCheck":
+			out = api.OfflineCheck()
+		case "offlineDownload":
+			out = api.OfflineDownload()
+		case "offlineProgress":
+			out = api.OfflineProgress()
+		case "offlineCancel":
+			api.OfflineCancel()
+			out = true
+		case "offlineRemove":
+			out = api.OfflineRemove(boolean(0))
+		case "saveQuestion":
+			out = api.SaveQuestion()
+		case "answerSaveQuestion":
+			out = api.AnswerSaveQuestion(boolean(0))
+		case "sendOfflineLogs":
+			out = api.SendOfflineLogs()
+		case "newOfflineProfile":
+			out = api.NewOfflineProfile()
+		case "playOffline":
+			out = api.PlayOffline(str(0))
+		case "offlineRunning":
+			out = api.OfflineRunning()
+		case "waitGame":
+			out = api.WaitGame()
 		case "ping":
 			out = true
 		default:
@@ -247,7 +308,9 @@ wait:
 			mu.Lock()
 			idle := !lastSeen.IsZero() && time.Since(lastSeen) > browserIdleExit
 			mu.Unlock()
-			if idle {
+			// Not while this program holds the offline server, or waits to
+			// copy the save: a closed tab must not end either.
+			if idle && !api.OfflineRunning() && !syncing.Load() {
 				fmt.Println("[*] The launcher page was closed; exiting.")
 				break wait
 			}

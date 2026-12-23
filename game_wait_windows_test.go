@@ -6,14 +6,23 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
 
 // TestMain lets the test binary play the game in TestWaitGameReportsTheExit:
-// with DN_TEST_EXIT_CODE set it exits with that code at once.
+// with DN_TEST_EXIT_CODE set it exits with that code at once. Started with the
+// game's switches (TestPlayOfflineWithThePackage), it writes them down and
+// ends a moment later.
 func TestMain(m *testing.M) {
+	if file := os.Getenv("DN_TEST_ARGS_FILE"); file != "" && slices.Contains(os.Args, "-noeac") {
+		_ = os.WriteFile(file, []byte(strings.Join(os.Args[1:], "\n")), 0o600)
+		time.Sleep(3 * time.Second)
+		os.Exit(0)
+	}
 	if code, err := strconv.Atoi(os.Getenv("DN_TEST_EXIT_CODE")); err == nil {
 		os.Exit(code)
 	}

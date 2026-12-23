@@ -42,6 +42,11 @@ type Uploader struct {
 	// PartQuery is added to every part request (the crash upload names its
 	// report on each part: mmogbrain refuses a part without it).
 	PartQuery url.Values
+	// Offline marks every request as logs of offline games, which the server
+	// files apart. A server that does not answer with the mark does not know
+	// it and would file them with the online logs, so nothing is committed
+	// there: ErrNotSupported.
+	Offline bool
 }
 
 // NewUploadID is a fresh 128-bit upload id (32 hex digits).
@@ -70,6 +75,7 @@ type reply struct {
 	Duplicate bool   `json:"duplicate"`
 	Missing   []int  `json:"missing"`
 	Error     string `json:"error"`
+	Offline   bool   `json:"offline"`
 }
 
 // Upload sends every part, then commits with the session's details in q
@@ -93,6 +99,9 @@ func (u *Uploader) Upload(m *Manifest, id string, q url.Values) error {
 	}
 	commit.Set("id", id)
 	commit.Set("parts", strconv.Itoa(len(m.Parts)))
+	if u.Offline {
+		commit.Set("offline", "1")
+	}
 	for round := 0; round < 3; round++ {
 		var r reply
 		status, err := u.post(u.Base+"/commit?"+commit.Encode(), nil, &r, true)
@@ -134,9 +143,15 @@ func (u *Uploader) sendPart(m *Manifest, id string, i int, modified string) (don
 	if modified != "" {
 		v.Set("modified", modified)
 	}
+	if u.Offline {
+		v.Set("offline", "1")
+	}
 	var r reply
 	if _, err := u.post(u.Base+"/part?"+v.Encode(), body, &r, false); err != nil {
 		return false, err
+	}
+	if u.Offline && !r.Offline {
+		return false, ErrNotSupported
 	}
 	return r.Duplicate, nil
 }

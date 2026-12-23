@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,6 +19,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows/registry"
+
+	"github.com/Dreadnought-Revival/Dreadnought-Revival-Launcher/offline"
 )
 
 // ---- TLS configuration --------------------------------------------------
@@ -209,6 +212,9 @@ type Config struct {
 	// SkipUpdateCheck: do not ask GitHub for a newer launcher at start
 	// (update_windows.go).
 	SkipUpdateCheck bool `json:"skip_update_check"`
+	// offlineClockURL is set for an offline game: the clock goes to the
+	// server on this PC, and the game gets its own Saved folder.
+	offlineClockURL string
 	// ServerListURL replaces the server list's download address
 	// (serverlist.go); "none" turns the download off.
 	ServerListURL string `json:"server_list_url"`
@@ -233,6 +239,11 @@ var defaultWebPort = ""
 // .github/workflows/release.yml: VERSION plus the build number); "dev" for a
 // local build. Shown in the console banner and the window's footer.
 var launcherVersion = "dev"
+
+// offlinePackageRef is the server commit the offline package of this release
+// was built from (OFFLINE_REF, set by release.yml with -X). A package of
+// another version is offered an update. "" in a local build: none is offered.
+var offlinePackageRef string
 
 // afterUpdateEnv is set for the launcher an update starts in place of itself
 // (update_windows.go): the old one is still closing, and must not be taken
@@ -447,9 +458,13 @@ func startGame(exeDir string, cfg Config, jwtToken, username string) (*os.Proces
 	fmt.Println("[+] Auth token written.")
 	// The player's clock, so the server's chat lines show their local time
 	// (clock_windows.go). Short timeout: it must never hold up the game.
-	clockClient := launcherHTTPClient()
+	clockClient, url := launcherHTTPClient(), clockURL
+	if cfg.offlineClockURL != "" {
+		// Not the server's transport: it dials the server whatever the host.
+		clockClient, url = &http.Client{}, cfg.offlineClockURL
+	}
 	clockClient.Timeout = 5 * time.Second
-	if err := reportClock(clockClient, clockURL, jwtToken); err != nil {
+	if err := reportClock(clockClient, url, jwtToken); err != nil {
 		fmt.Printf("[!] Could not send the clock (chat times will be UTC): %v\n", err)
 	}
 
@@ -554,6 +569,10 @@ func startGame(exeDir string, cfg Config, jwtToken, username string) (*os.Proces
 		// hangar while debugging.
 		args = append(args, "-noonboarding")
 		fmt.Println("[*] Onboarding disabled (DN_SKIP_ONBOARDING / skip_onboarding) — the tutorial gate is bypassed.")
+	}
+
+	if cfg.offlineClockURL != "" {
+		args = append(args, "-saveddirsuffix="+offline.SavedSuffix)
 	}
 
 	// The game's log, whole and in order (gameLogArgs in logupload_windows.go).
