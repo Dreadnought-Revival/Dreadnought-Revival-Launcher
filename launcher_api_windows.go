@@ -113,8 +113,7 @@ func (a *launcherAPI) Init() map[string]any {
 	ca, caSource := pendingCA, pendingCASource
 	machineMu.RUnlock()
 	if ca != nil && !caTrusted(ca) {
-		name, fp := caSummary(ca)
-		out["cert"] = map[string]any{"name": name, "fingerprint": fp, "source": caSource, "server": currentServerName}
+		out["cert"] = certPrompt(ca, caSource)
 	}
 	return out
 }
@@ -214,15 +213,20 @@ func (a *launcherAPI) InstallCert() map[string]any {
 	machineMu.RLock()
 	ca := pendingCA
 	machineMu.RUnlock()
-	if ca == nil || caTrusted(ca) {
+	if ca == nil || caVisible(ca) {
 		return map[string]any{"ok": true}
 	}
-	if err := installCA(ca); err != nil || !caTrusted(ca) {
-		return map[string]any{"ok": false, "error": "The certificate was not installed. " +
-			"Windows asks you to confirm it -- choose Yes to continue."}
+	if err := installCA(ca); err != nil {
+		return map[string]any{"ok": false, "error": certAdvice(err, saveCACopy(ca))}
 	}
 	noteCertUsed(ca, currentServerName) // starts its 30 days (certs_windows.go)
 	return map[string]any{"ok": true}
+}
+
+// certPrompt is what the certificate screen shows.
+func certPrompt(ca []byte, source string) map[string]any {
+	name, fp := caSummary(ca)
+	return map[string]any{"name": name, "fingerprint": fp, "source": source, "server": currentServerName}
 }
 
 // currentCA is the CA of the server in use (nil without one).
@@ -383,8 +387,13 @@ func (a *launcherAPI) Play() map[string]any {
 		a.starting = false
 		a.mu.Unlock()
 	}()
-	if ca := currentCA(); ca != nil && !caTrusted(ca) {
-		return map[string]any{"ok": false, "cert": true,
+	machineMu.RLock()
+	ca, caSource := pendingCA, pendingCASource
+	machineMu.RUnlock()
+	if ca != nil && !caTrusted(ca) {
+		launcherLog("[!] Launcher %s: Play refused, the server's certificate is not in the Trusted Root store.", launcherVersion)
+		// certInfo: the certificate may have gone since the window opened.
+		return map[string]any{"ok": false, "cert": true, "certInfo": certPrompt(ca, caSource),
 			"error": "Install the public testing certificate first; the game cannot connect without it."}
 	}
 	if findGameBinary(a.exeDir, a.config()) == "" {

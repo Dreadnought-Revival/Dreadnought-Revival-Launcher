@@ -312,8 +312,8 @@ func trustOfflineCA(path string) error {
 		return fmt.Errorf("The offline certificate is damaged: %w", err)
 	}
 	if !caTrusted(der) {
-		if err := installCA(der); err != nil || !caTrusted(der) {
-			return errors.New("The offline certificate was not installed. Windows asks you to confirm it -- choose Yes to continue.")
+		if err := installCA(der); err != nil {
+			return fmt.Errorf("Offline mode: %s", certAdvice(err, ""))
 		}
 	}
 	noteCertUsed(der, offlineCertName)

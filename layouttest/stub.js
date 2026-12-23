@@ -9,14 +9,14 @@ const list = [
 ];
 if (MODE === 'browser') window.dnBrowser = true;
 else window.dnWindow = () => {};
-const signedIn = !['signin', 'signin-error', 'reset', 'reset-code', 'servers', 'cert', 'offline-signin'].includes(CASE);
+const signedIn = !['signin', 'signin-error', 'reset', 'reset-code', 'servers', 'cert', 'cert-failed', 'offline-signin'].includes(CASE);
 const P = v => Promise.resolve(v);
 window.dnInit = () => P({
   signedIn, username: 'Captain Example', identifier: '', server: 'server.example.org', serverIP,
   game: { path: 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Dreadnought', source: 'Steam', gwogMod: CASE === 'gwog' ? ['wer.dll'] : [] },
   logUpload: true, version: 'dev', language: '', languages: [{ code: 'de', name: 'Deutsch' }], offlineSync: false,
   servers: { list, current: serverName, source: 'online' },
-  cert: CASE === 'cert' ? { name: 'Example Server Root CA', fingerprint: 'AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89', source: 'list', server: serverName } : null,
+  cert: CASE.startsWith('cert') ? { name: 'Example Server Root CA', fingerprint: 'AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89', source: 'list', server: serverName } : null,
 });
 window.dnCerts = () => P([{ server: serverName, name: 'Example Root CA', lastUsed: '2 January 2026', sha256: 'ab', current: true },
   { server: 'Offline mode (this PC)', name: 'Offline', lastUsed: '2 January 2026', sha256: 'cd' }]);
@@ -47,6 +47,8 @@ const actions = {
     // A "Show" link some browsers or extensions add after a password field.
     for (const id of ['login-pw', 'reg-pw']) { const a = document.createElement('a'); a.href = '#'; a.textContent = 'Show'; a.style.cssText = 'display:block;width:28px;background:red'; $(id).after(a); }
   },
+  // The longest failure text (certfail.go), as Play shows it after a restart.
+  'cert-failed': () => say('certmsg', 'Windows refused the certificate: A certificate chain processed, but terminated in a root certificate which is not trusted by the trust provider. (error 0x800b0109). Security software or a Windows policy may be blocking it: allow it there, then try again. To add it by hand: open %LOCALAPPDATA%\\DreadnoughtPrivateServer\\dreadnought-server-ca.crt > Install Certificate > Current User > Place all certificates in the following store > Trusted Root Certification Authorities.'),
   'servers': () => openServers(),
   'reset': () => openReset(),
   'reset-code': () => { openReset(); dnResetResult({ ok: true, step: 'send' }); },

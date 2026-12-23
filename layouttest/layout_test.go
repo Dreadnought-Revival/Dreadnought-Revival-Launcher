@@ -27,7 +27,7 @@ import (
 	"time"
 )
 
-var cases = []string{"signin", "signin-error", "reset", "reset-code", "servers", "cert", "gwog", "noserver", "home", "settings",
+var cases = []string{"signin", "signin-error", "reset", "reset-code", "servers", "cert", "cert-failed", "gwog", "noserver", "home", "settings",
 	"savebox", "offline-signin", "offline-missing", "offline-nointernet", "offline-download", "offline-ready",
 	"offline-update", "offline-sent", "offline-remove"}
 

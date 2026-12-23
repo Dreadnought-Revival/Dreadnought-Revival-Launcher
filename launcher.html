@@ -212,6 +212,11 @@
   #update .linkbtn:hover { color:#fff; }
   #update.bad { color:var(--orange); }
   #note { position:absolute; right:15px; top:50px; width:600px; text-align:right; color:var(--ok); font-size:12px; pointer-events:none; }
+  /* A failed install's text is long and holds a path: plain, selectable, and
+     in place of the explanation, so that the buttons stay on the screen. */
+  #certmsg { user-select:text; overflow-wrap:anywhere; text-transform:none; text-align:left;
+    font:12px/1.45 "PlanerRegular", "Segoe UI", Helvetica, Arial, sans-serif; }
+  #cert .box:has(#certmsg:not(:empty):not(.good)) .explain { display:none; }
   #cert-origin { margin:-2px 0 4px; color:#9a9a9a; }
   #certlist { max-height:48px; overflow-y:auto; }
   .key small { font:12px/1.4 "PlanerRegular","Segoe UI",sans-serif; text-transform:none; color:#8a8a8a; margin-left:8px; }
@@ -326,15 +331,15 @@
   <section class="view" id="cert">
     <div class="box">
       <h1>Server certificate</h1>
-      <p>This server uses its own certificate for its encrypted connections. Windows does
+      <p class="explain">This server uses its own certificate for its encrypted connections. Windows does
         not know it yet, so the game refuses to connect until you trust it once.</p>
-      <p>Installing adds <b id="cert-name"></b> to <b>your</b> Windows user's trusted
+      <p class="explain">Installing adds <b id="cert-name"></b> to <b>your</b> Windows user's trusted
         certificates. No administrator rights are needed. Windows asks you to confirm;
         choose <b>Yes</b>.</p>
       <label class="key">SHA-256 fingerprint</label>
       <div class="small" id="cert-origin"></div>
       <div class="fp" id="cert-fp"></div>
-      <p class="small">Removed again once unused for 30 days, or any time under Settings.</p>
+      <p class="small explain">Removed again once unused for 30 days, or any time under Settings.</p>
       <div class="error" id="certmsg"></div>
       <div class="buttons">
         <button class="btn" id="cert-go" onclick="installCert()">Install certificate</button>
@@ -617,7 +622,7 @@
     if (r.ok) { say('playmsg', 'Game started. Good hunting, Captain.', 'good'); return; } // Play stays off while the game runs
     say('playmsg', r.error, 'bad');
     $('play').disabled = false;
-    if (r.cert) { if (state.cert) showCert(state.cert); say('certmsg', r.error); show('cert'); return; }
+    if (r.cert) { if (r.certInfo) state.cert = r.certInfo; if (state.cert) showCert(state.cert); say('certmsg', r.error); show('cert'); return; }
     if (r.game) { openSettings(); $('gamepath').classList.add('missing'); say('gamemsg', r.error); return; }
     if (r.gwogMod) { say('playmsg', ''); showGwog(r.gwogMod, () => afterCert(), true); return; }
     if (r.signIn) signOut();
@@ -819,9 +824,11 @@
   async function installCert() {
     $('cert-go').disabled = true;
     say('certmsg', 'Waiting for Windows…', 'good');
-    const r = await dnInstallCert();
+    let r;
+    try { r = await dnInstallCert(); } catch (e) { r = { ok: false, error: 'The certificate was not installed: ' + e }; }
     $('cert-go').disabled = false;
     if (!r.ok) { say('certmsg', r.error); return; }
+    state.cert = null;
     say('certmsg', 'Installed.', 'good');
     setTimeout(afterCert, 600);
   }

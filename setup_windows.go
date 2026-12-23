@@ -44,6 +44,7 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
 
 var (
@@ -318,25 +319,57 @@ func ensureCAInstalled(der []byte) error {
 	return installCA(der)
 }
 
-// installCA adds the CA to the current user's Trusted Root store. Windows
-// shows its own confirmation; declining it returns an error.
+// installCA adds the CA to the current user's Trusted Root store -- the one
+// caTrusted reads -- and checks that it is there afterwards. Windows shows its
+// own confirmation. A failure is a *certInstallError and goes to launcher.log.
 func installCA(der []byte) error {
+	launcherLog("[*] Launcher %s: installing the server's certificate; Windows will ask you to confirm it.", launcherVersion)
 	store, err := openUserRootStore()
 	if err != nil {
-		return err
+		launcherLog("[!] %v", err)
+		return &certInstallError{addErr: err}
 	}
-	defer func() { _ = windows.CertCloseStore(store, 0) }()
-
-	fmt.Println("[*] Installing the server's certificate; Windows will ask you to confirm it once.")
-	if r, _, callErr := procCertAddEncodedCertificateToStore.Call(uintptr(store),
-		uintptr(windows.X509_ASN_ENCODING|windows.PKCS_7_ASN_ENCODING),
-		uintptr(unsafe.Pointer(&der[0])), uintptr(len(der)),
-		uintptr(windows.CERT_STORE_ADD_REPLACE_EXISTING), 0); r == 0 {
-		return fmt.Errorf("install ca.crt (declined?): %v", callErr)
+	addErr := addToStore(store, der)
+	// Closed before looking: Wine shows the addition only then.
+	_ = windows.CertCloseStore(store, 0)
+	// Checked whatever Windows answered: the store is what counts.
+	if caVisible(der) {
+		launcherLog("[+] Server certificate installed.")
+		return nil
 	}
-	fmt.Println("[+] Server certificate installed.")
-	return nil
+	fail := &certInstallError{addErr: addErr, saved: savedForUser(der), userRootsOff: userRootsDisabled()}
+	launcherLog("[!] Certificate not installed: %v", fail)
+	return fail
 }
+
+// Replaced by tests: the real add opens Windows' confirmation.
+var (
+	addToStore = func(store windows.Handle, der []byte) error {
+		if r, _, callErr := procCertAddEncodedCertificateToStore.Call(uintptr(store),
+			uintptr(windows.X509_ASN_ENCODING|windows.PKCS_7_ASN_ENCODING),
+			uintptr(unsafe.Pointer(&der[0])), uintptr(len(der)),
+			uintptr(windows.CERT_STORE_ADD_REPLACE_EXISTING), 0); r == 0 {
+			return callErr
+		}
+		return nil
+	}
+	caVisible = caTrusted
+	// savedForUser: the certificate is in the user's own registry store,
+	// whether or not Windows trusts it from there.
+	savedForUser = func(der []byte) bool { return storeHas(openUserRootRegistryStore, certHash(der)) }
+	// userRootsDisabled: CERT_PROT_ROOT_DISABLE_CURRENT_USER_FLAG, set by
+	// policy.
+	userRootsDisabled = func() bool {
+		key, err := registry.OpenKey(registry.LOCAL_MACHINE,
+			`SOFTWARE\Policies\Microsoft\SystemCertificates\Root\ProtectedRoots`, registry.QUERY_VALUE)
+		if err != nil {
+			return false
+		}
+		defer func() { _ = key.Close() }()
+		flags, _, err := key.GetIntegerValue("Flags")
+		return err == nil && flags&1 != 0
+	}
+)
 
 // runMachineSetup points the launcher and the game at cfg.Server. Nothing to
 // do without one (the old gateway_ip/hosts-file setup keeps working).

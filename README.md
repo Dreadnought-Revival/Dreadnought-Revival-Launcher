@@ -111,6 +111,12 @@ anything is installed, and says where the certificate came from:
 - the built-in server's CA is `ca.crt` beside the exe or the built-in one, as
   before.
 
+When installing fails, the window shows Windows' own error and what to do,
+writes it to `launcher.log` and leaves the public certificate as
+`dreadnought-server-ca.crt`, both in
+`%LOCALAPPDATA%\DreadnoughtPrivateServer`, so it can be added by hand
+(current user, Trusted Root Certification Authorities).
+
 **Removing unused certificates** (`certs_windows.go`). The launcher records
 each server certificate it installed or found trusted, and when it last
 reached that server with it (news loaded or the game started). At start, a

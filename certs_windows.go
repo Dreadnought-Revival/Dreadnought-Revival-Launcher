@@ -148,8 +148,11 @@ func deleteFromStore(open func() (windows.Handle, error), hash string) (found bo
 
 // trustedHash reports whether a certificate with this hash is in the
 // current user's Trusted Root store.
-func trustedHash(hash string) bool {
-	store, err := openUserRootStore()
+func trustedHash(hash string) bool { return storeHas(openUserRootStore, hash) }
+
+// storeHas reports whether the store open returns holds that certificate.
+func storeHas(open func() (windows.Handle, error), hash string) bool {
+	store, err := open()
 	if err != nil {
 		return false
 	}
