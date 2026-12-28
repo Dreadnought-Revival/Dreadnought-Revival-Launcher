@@ -99,3 +99,29 @@ func TestLoadSaved(t *testing.T) {
 		}
 	}
 }
+
+// A server that is busy or restarting has not refused the password: it stays
+// remembered, and Play does not send the player to the sign-in form.
+func TestRenewKeepsThePasswordWhenTheServerCannotAnswer(t *testing.T) {
+	for _, status := range []int{http.StatusTooManyRequests, http.StatusInternalServerError, http.StatusBadGateway} {
+		t.Setenv("LOCALAPPDATA", t.TempDir())
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(status)
+		}))
+		old := storedCredentials{Identifier: "cap", Password: "secret", Token: "old"}
+		if err := saveCredentials(old); err != nil {
+			t.Fatal(err)
+		}
+		a := &launcherAPI{cfg: Config{AuthURL: srv.URL + "/auth/"}, saved: old}
+		if _, _, err := a.renew(); err == nil || !unreachable(err) {
+			t.Errorf("HTTP %d: err = %v, want one that is not a refusal", status, err)
+		}
+		if a.saved.Password != "secret" {
+			t.Errorf("HTTP %d: the remembered password was forgotten", status)
+		}
+		if saved, ok := loadCredentials(); !ok || saved.Password != "secret" {
+			t.Errorf("HTTP %d: saved = %+v, %v", status, saved, ok)
+		}
+		srv.Close()
+	}
+}

@@ -67,11 +67,19 @@ func renewCredentials(authURL string, old storedCredentials) (storedCredentials,
 	return creds, nil
 }
 
-// unreachable reports whether a sign-in failed before the server answered
-// (no network, server down), as opposed to the server refusing it.
+// notJudged is a sign-in the server answered without looking at the password:
+// too many attempts, or the server or the gateway in front of it failed.
+type notJudged struct{ error }
+
+// unreachable reports whether a sign-in failed without the password being
+// judged (no network, server down or busy), as opposed to the server refusing
+// it. Only a refusal may forget the remembered password: until 2026-12-27 a
+// "too many attempts" or a 502 during a server restart forgot it too, and the
+// player had to know it again.
 func unreachable(err error) bool {
 	var ue *url.Error
-	return errors.As(err, &ue)
+	var nj notJudged
+	return errors.As(err, &ue) || errors.As(err, &nj)
 }
 
 // credentialServer is the filename-safe key of the server picked in the
@@ -246,9 +254,9 @@ func loginAccount(authURL, identifier, password string) (storedCredentials, erro
 	case resp.StatusCode >= 500:
 		// The server (or the gateway in front of it) failed: not the password
 		// (audit 2026-11-17: a 502 read "incorrect email or password").
-		return storedCredentials{}, fmt.Errorf("the server could not sign you in right now (HTTP %d); try again in a minute", resp.StatusCode)
+		return storedCredentials{}, notJudged{fmt.Errorf("the server could not sign you in right now (HTTP %d); try again in a minute", resp.StatusCode)}
 	case resp.StatusCode == http.StatusTooManyRequests:
-		return storedCredentials{}, errors.New("too many sign-in attempts; wait a minute and try again")
+		return storedCredentials{}, notJudged{errors.New("too many sign-in attempts; wait a minute and try again")}
 	case resp.StatusCode >= 400:
 		return storedCredentials{}, fmt.Errorf("%s", serverMessage(payload, "incorrect email or password"))
 	}
