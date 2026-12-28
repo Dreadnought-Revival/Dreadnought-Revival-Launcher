@@ -52,13 +52,18 @@ func certAdvice(err error, file string) string {
 		switch {
 		case fail.userRootsOff:
 			// Adding it by hand for this user would not help either.
-			return "A policy on this PC stops Windows from trusting certificates you add, so the game " +
-				"cannot connect. On a work or school PC ask its administrator; otherwise check " +
-				"security or \"hardening\" tools. Please report this with launcher.log."
+			return "A policy on this PC stops Windows from trusting certificates you add for yourself. " +
+				"Use \"Install for this PC\": Windows asks for administrator rights. On a work or " +
+				"school PC ask its administrator."
 		case fail.addErr == nil:
-			msg = "Windows accepted the certificate but still does not trust it. Security software or a " +
-				"Windows policy is probably blocking it: allow it there, then try again."
-		case errors.As(fail.addErr, &errno) && (errno == errnoCancelled || uintptr(errno) == errnoCancelledHRESULT):
+			// Current User is the store that just failed: by hand it is Local Machine.
+			msg = "Windows accepted the certificate but still does not trust it. " +
+				"Use \"Install for this PC\": Windows asks for administrator rights."
+			if file != "" {
+				msg += certByHand(file, "Local Machine")
+			}
+			return msg
+		case cancelled(fail.addErr) && errors.As(fail.addErr, &errno):
 			msg = fmt.Sprintf("Windows did not add the certificate (error %#x): its question was answered No "+
 				"or closed. Try again and choose Yes.", uintptr(errno))
 		case errors.As(fail.addErr, &errno):
@@ -67,10 +72,33 @@ func certAdvice(err error, file string) string {
 		}
 	}
 	if file != "" {
-		msg += " To add it by hand: open " + file + " > Install Certificate > Current User > " +
-			"Place all certificates in the following store > Trusted Root Certification Authorities."
+		msg += certByHand(file, "Current User")
 	}
 	return msg
+}
+
+func certByHand(file, store string) string {
+	return " To add it by hand: open " + file + " > Install Certificate > " + store + " > " +
+		"Place all certificates in the following store > Trusted Root Certification Authorities."
+}
+
+// certOfferPC: whether a failed install is one that adding the certificate for
+// the whole PC may get past. Not after a No: that one only needs a Yes.
+func certOfferPC(err error) bool { return !cancelled(err) }
+
+func cancelled(err error) bool {
+	var errno syscall.Errno
+	return errors.As(err, &errno) && (errno == errnoCancelled || uintptr(errno) == errnoCancelledHRESULT)
+}
+
+// certForPCAdvice is the player's text when that failed too.
+func certForPCAdvice(err error) string {
+	if cancelled(err) {
+		return "The certificate was not installed: the question for administrator rights was answered No. " +
+			"Try again and choose Yes."
+	}
+	return "The certificate was not installed for this PC either: " + err.Error() + ". Security software may be " +
+		"blocking it. Please report this with launcher.log (in %LOCALAPPDATA%\\DreadnoughtPrivateServer)."
 }
 
 // launcherDataDir is the launcher's folder under LOCALAPPDATA.
@@ -78,16 +106,18 @@ func launcherDataDir() string {
 	return filepath.Join(os.Getenv("LOCALAPPDATA"), "DreadnoughtPrivateServer")
 }
 
+// caCopyName is the certificate's copy in launcherDataDir.
+const caCopyName = "dreadnought-server-ca.crt"
+
 // saveCACopy writes the PUBLIC certificate where the player can open it, and
 // returns that path as the message shows it ("" when it could not be written).
 func saveCACopy(der []byte) string {
-	const name = "dreadnought-server-ca.crt"
 	data := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
 	if os.MkdirAll(launcherDataDir(), 0o700) != nil ||
-		os.WriteFile(filepath.Join(launcherDataDir(), name), data, 0o600) != nil {
+		os.WriteFile(filepath.Join(launcherDataDir(), caCopyName), data, 0o600) != nil {
 		return ""
 	}
-	return `%LOCALAPPDATA%\DreadnoughtPrivateServer\` + name
+	return `%LOCALAPPDATA%\DreadnoughtPrivateServer\` + caCopyName
 }
 
 // launcherLogMax: the log starts over once it is this large.

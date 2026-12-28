@@ -217,7 +217,7 @@ func (a *launcherAPI) InstallCert() map[string]any {
 		return map[string]any{"ok": true}
 	}
 	if err := installCA(ca); err != nil {
-		return map[string]any{"ok": false, "error": certAdvice(err, saveCACopy(ca))}
+		return map[string]any{"ok": false, "forPC": certOfferPC(err), "error": certAdvice(err, saveCACopy(ca))}
 	}
 	noteCertUsed(ca, currentServerName) // starts its 30 days (certs_windows.go)
 	return map[string]any{"ok": true}

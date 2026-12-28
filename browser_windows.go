@@ -53,6 +53,7 @@ const browserBridgeJS = `<script>
   window.dnSetOption = (name, on) => dnCall('setOption', [name, on]);
   window.dnSetLanguage = (code) => dnCall('setLanguage', [code]);
   window.dnInstallCert = () => dnCall('installCert');
+  window.dnInstallCertForPC = () => dnCall('installCertForPC');
   window.dnSignOut = () => dnCall('signOut');
   window.dnOpenLogs = () => dnCall('openLogs');
   window.dnOpenURL = (url) => dnCall('openURL', [url]);
@@ -182,6 +183,8 @@ func runBrowserLauncher(exeDir string, cfg Config) error {
 			out = api.SetLanguage(str(0))
 		case "installCert":
 			out = api.InstallCert()
+		case "installCertForPC":
+			out = api.InstallCertForPC()
 		case "signOut":
 			api.SignOut()
 			out = true

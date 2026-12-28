@@ -343,6 +343,7 @@
       <div class="error" id="certmsg"></div>
       <div class="buttons">
         <button class="btn" id="cert-go" onclick="installCert()">Install certificate</button>
+        <button class="btn" id="cert-pc" onclick="installCert(true)" style="display:none">Install for this PC</button>
         <button class="btn btn-cancel" onclick="afterCert()">Not now</button>
       </div>
     </div>
@@ -819,15 +820,22 @@
     $('cert-fp').textContent = c.fingerprint;
     $('cert-origin').textContent = certOrigins[c.source] ? certOrigins[c.source](c.server || 'this server') : '';
     say('certmsg', '');
+    offerPC(false);
     show('cert');
   }
-  async function installCert() {
-    $('cert-go').disabled = true;
+  // The second way, once the normal install failed: for the whole PC, with
+  // Windows' question for administrator rights (machinecert_windows.go).
+  function offerPC(on) {
+    $('cert-pc').style.display = on ? '' : 'none';
+    $('cert-go').style.display = on ? 'none' : '';
+  }
+  async function installCert(forPC) {
+    $('cert-go').disabled = $('cert-pc').disabled = true;
     say('certmsg', 'Waiting for Windows…', 'good');
     let r;
-    try { r = await dnInstallCert(); } catch (e) { r = { ok: false, error: 'The certificate was not installed: ' + e }; }
-    $('cert-go').disabled = false;
-    if (!r.ok) { say('certmsg', r.error); return; }
+    try { r = await (forPC ? dnInstallCertForPC() : dnInstallCert()); } catch (e) { r = { ok: false, error: 'The certificate was not installed: ' + e }; }
+    $('cert-go').disabled = $('cert-pc').disabled = false;
+    if (!r.ok) { offerPC(r.forPC); say('certmsg', r.error); return; }
     state.cert = null;
     say('certmsg', 'Installed.', 'good');
     setTimeout(afterCert, 600);

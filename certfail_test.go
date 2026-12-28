@@ -18,11 +18,14 @@ func TestCertAdvice(t *testing.T) {
 	}{
 		{"answered no", &certInstallError{addErr: syscall.Errno(errnoCancelled)}, []string{"answered No or closed", "0x4c7", "by hand"}, ""},
 		{"refused", &certInstallError{addErr: syscall.Errno(5)}, []string{"Windows refused the certificate", "0x5", "Security software", "by hand"}, "choose Yes"},
-		{"silently not trusted", &certInstallError{saved: true}, []string{"still does not trust it", "by hand"}, "choose Yes"},
-		{"policy", &certInstallError{saved: true, userRootsOff: true}, []string{"policy on this PC"}, "by hand"},
+		{"silently not trusted", &certInstallError{saved: true}, []string{"still does not trust it", "Install for this PC", "Local Machine"}, "Current User"},
+		{"policy", &certInstallError{saved: true, userRootsOff: true}, []string{"policy on this PC", "Install for this PC"}, "by hand"},
 		{"other", errors.New("open the Trusted Root store: example"), []string{"open the Trusted Root store: example", "by hand"}, ""},
 	} {
 		got := certAdvice(c.err, `X:\example.crt`)
+		if offer := certOfferPC(c.err); offer != (c.name != "answered no") {
+			t.Errorf("%s: offers the install for the whole PC: %v", c.name, offer)
+		}
 		for _, w := range c.want {
 			if !strings.Contains(got, w) {
 				t.Errorf("%s: %q lacks %q", c.name, got, w)

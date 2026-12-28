@@ -115,7 +115,15 @@ When installing fails, the window shows Windows' own error and what to do,
 writes it to `launcher.log` and leaves the public certificate as
 `dreadnought-server-ca.crt`, both in
 `%LOCALAPPDATA%\DreadnoughtPrivateServer`, so it can be added by hand
-(current user, Trusted Root Certification Authorities).
+(Trusted Root Certification Authorities).
+
+On some PCs Windows accepts the certificate for the current user and still
+does not trust it. The window then offers **Install for this PC**
+(`machinecert_windows.go`): Windows' own `certutil` adds it to the PC's Trusted
+Root store, after Windows' question for administrator rights. All users of that
+PC then trust it. Only offered after the normal install failed; the launcher
+itself never runs as administrator, and removing such a certificate asks for
+administrator rights again.
 
 **Removing unused certificates** (`certs_windows.go`). The launcher records
 each server certificate it installed or found trusted, and when it last

@@ -9,7 +9,7 @@ const list = [
 ];
 if (MODE === 'browser') window.dnBrowser = true;
 else window.dnWindow = () => {};
-const signedIn = !['signin', 'signin-error', 'reset', 'reset-code', 'servers', 'cert', 'cert-failed', 'offline-signin'].includes(CASE);
+const signedIn = !['signin', 'signin-error', 'reset', 'reset-code', 'servers', 'cert', 'cert-failed', 'cert-failed-pc', 'offline-signin'].includes(CASE);
 const P = v => Promise.resolve(v);
 window.dnInit = () => P({
   signedIn, username: 'Captain Example', identifier: '', server: 'server.example.org', serverIP,
@@ -48,6 +48,7 @@ const actions = {
     for (const id of ['login-pw', 'reg-pw']) { const a = document.createElement('a'); a.href = '#'; a.textContent = 'Show'; a.style.cssText = 'display:block;width:28px;background:red'; $(id).after(a); }
   },
   // The longest failure text (certfail.go), as Play shows it after a restart.
+  'cert-failed-pc': () => { offerPC(true); say('certmsg', 'Windows accepted the certificate but still does not trust it. Use "Install for this PC": Windows asks for administrator rights. To add it by hand: open %LOCALAPPDATA%\\DreadnoughtPrivateServer\\dreadnought-server-ca.crt > Install Certificate > Local Machine > Place all certificates in the following store > Trusted Root Certification Authorities.'); },
   'cert-failed': () => say('certmsg', 'Windows refused the certificate: A certificate chain processed, but terminated in a root certificate which is not trusted by the trust provider. (error 0x800b0109). Security software or a Windows policy may be blocking it: allow it there, then try again. To add it by hand: open %LOCALAPPDATA%\\DreadnoughtPrivateServer\\dreadnought-server-ca.crt > Install Certificate > Current User > Place all certificates in the following store > Trusted Root Certification Authorities.'),
   'servers': () => openServers(),
   'reset': () => openReset(),

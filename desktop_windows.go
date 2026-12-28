@@ -125,6 +125,7 @@ func runDesktopLauncher(exeDir string, cfg Config) bool {
 	_ = w.Bind("dnSetOption", api.SetOption)
 	_ = w.Bind("dnSetLanguage", api.SetLanguage)
 	_ = w.Bind("dnInstallCert", api.InstallCert)
+	_ = w.Bind("dnInstallCertForPC", api.InstallCertForPC)
 	_ = w.Bind("dnSignOut", api.SignOut)
 	_ = w.Bind("dnOpenLogs", api.OpenLogs)
 	_ = w.Bind("dnOpenURL", api.OpenURL)

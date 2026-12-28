@@ -93,6 +93,16 @@ func noteCertUsed(der []byte, serverName string) {
 // directly. NOT verified on Windows, where the first path is expected to do
 // it (it is the call certutil -user -delstore makes).
 func removeCertFromStore(hash string) (removed bool, err error) {
+	// Installed for the whole PC (machinecert_windows.go): that copy needs
+	// administrator rights, and keeps the certificate trusted if it stays.
+	if thumb := machineThumbprint(hash); thumb != "" {
+		if err := removeCAFromPC(thumb); err != nil {
+			return false, err
+		}
+		if !trustedHash(hash) {
+			return true, nil
+		}
+	}
 	found, err := deleteFromStore(openUserRootStore, hash)
 	if err != nil || !found {
 		return false, err
